@@ -33,6 +33,10 @@ Aplicación web local para monitorizar el consumo de filamento en una impresora 
 
 ## 4. Reglas de negocio y auditoría
 - Nunca restar `remaining_grams` directamente en la tabla de bobinas sin insertar un movimiento en `stock_ledger`.
+- Todo el stock sale de los movimientos: los gramos iniciales también son uno. Un movimiento no se modifica ni se borra.
+- Una bobina nunca queda en negativo. Si no tiene gramos suficientes, no se descuenta nada y el usuario elige: añadir la bobina con la que continuó la impresión o corregir los gramos de la primera.
+- Si un filamento usa varias bobinas, se vacían en el orden indicado y cada una tiene su movimiento.
+- Un trabajo revertido se puede volver a descontar, por ejemplo con otra bobina, pero solo si el usuario lo confirma.
 - Rechazar consumos negativos en cálculos base; los ajustes o reversiones se representan como movimientos explícitos en el *ledger*.
 - Si un trabajo se reimporta con el mismo `(printer_id, external_job_id)`, no debe duplicar el descuento, tampoco si el trabajo se había revertido.
 

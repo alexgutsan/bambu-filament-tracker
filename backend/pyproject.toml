@@ -1,5 +1,5 @@
 # Configuración de las herramientas de Python.
-# Las dependencias están en requirements.txt.
+# Las dependencias están en requirements.txt y requirements-dev.txt.
 
 [tool.pytest.ini_options]
 pythonpath = ["."]       # Permite escribir "from app..." en los tests
@@ -12,3 +12,7 @@ target-version = "py313"
 # E/F: errores básicos · I: orden de imports · B: fallos habituales
 # UP: sintaxis moderna de Python
 select = ["E", "F", "I", "B", "UP"]
+
+[tool.alembic]
+script_location = "app/db/migrations"
+prepend_sys_path = ["."]

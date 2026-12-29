@@ -15,15 +15,39 @@ Navegador ──> frontend (React, puerto 3000) ──/api──> backend (FastA
               muestra datos y envía formularios       aplica las reglas de stock          guarda los datos
 ```
 
-SQLite se añade en el paso 2.
+## Tablas
+
+```text
+printers ──< print_jobs ──< job_usages >── spools
+                  │                          │
+                  └──────< stock_ledger >────┘
+```
+
+`──<` significa «uno tiene varios»: una impresora tiene varios trabajos.
+
+| Tabla | Qué guarda |
+|---|---|
+| `printers` | Impresoras. El estado de la conexión no se guarda: se consultará en directo |
+| `spools` | Bobinas y sus gramos restantes |
+| `print_jobs` | Trabajos importados y si están pendientes, descontados o revertidos |
+| `job_usages` | Impresión, purga y desecho de cada filamento de un trabajo |
+| `stock_ledger` | Movimientos de cada bobina |
 
 ## Mapa del proyecto
 
 | Archivo o carpeta | Para qué sirve |
 |---|---|
 | `backend/app/main.py` | Servidor de Python y sus rutas |
+| `backend/app/domain/consumption.py` | Reglas de consumo en Python puro |
+| `backend/app/db/models.py` | Definición de las tablas |
+| `backend/app/db/ledger.py` | Alta, descuento, ajuste, corrección y reversión: lo único que cambia el stock |
+| `backend/app/db/database.py` | Conexión con SQLite y aplicación de migraciones |
+| `backend/app/db/types.py` | Conversión de decimales y fechas para SQLite |
+| `backend/app/db/migrations/` | Historial de cambios de las tablas |
+| `backend/data/` | Tus datos; no se suben a Git |
 | `backend/tests/` | Tests |
-| `backend/requirements.txt` | Dependencias de Python |
+| `backend/requirements.txt` | Dependencias de la aplicación |
+| `backend/requirements-dev.txt` | Lo anterior más las herramientas de desarrollo |
 | `backend/pyproject.toml` | Configuración de pytest y Ruff |
 | `backend/.venv/` | Entorno virtual con las dependencias instaladas; no se sube a Git |
 | `frontend/index.html` | Página HTML donde se carga React |
@@ -52,9 +76,9 @@ SQLite se añade en el paso 2.
 | Motion | Animaciones | Aplicada |
 | oxlint | Detectar errores en la interfaz | Aplicada |
 | Prettier | Formato de la interfaz | Aplicada |
-| SQLite | Guardar los datos | Acordada (paso 2) |
-| SQLAlchemy | Tablas y consultas desde Python | Acordada (paso 2) |
-| Alembic | Migraciones: cambios versionados de las tablas | Acordada (paso 2) |
+| SQLite | Guardar los datos | Aplicada |
+| SQLAlchemy | Tablas y consultas desde Python | Aplicada |
+| Alembic | Migraciones: cambios versionados de las tablas | Aplicada |
 
 ## Decisiones
 
@@ -101,7 +125,7 @@ SQLite se añade en el paso 2.
 - **Trade-off:** habrá que actualizar cuando los plugins la admitan.
 
 ### 7. SQLite como base de datos
-**Acordada · paso 2**
+**Aplicada · 2026-12-29**
 
 - **Por qué:** es un archivo local, suficiente para una persona y fácil de copiar como respaldo.
 - **Alternativa:** PostgreSQL, mejor con muchos usuarios a la vez, pero exige mantener un servidor.
@@ -115,21 +139,21 @@ SQLite se añade en el paso 2.
 - **Trade-off:** conviene entender algo de SQL.
 
 ### 9. Libro de movimientos para el stock
-**Acordada · paso 2**
+**Aplicada · 2026-12-29**
 
 - **Por qué:** cada gasto, ajuste o reversión añade una línea a `stock_ledger`, así que siempre se sabe por qué cambió una bobina. `remaining_grams` se actualiza en la misma transacción: se guardan ambos cambios o ninguno.
 - **Alternativas:** cambiar solo el número de gramos, más simple pero sin historial; o calcular siempre el restante sumando movimientos, sin dato repetido pero con consultas más complejas.
 - **Trade-off:** el restante queda guardado en dos formas, y los tests deben comprobar que coinciden.
 
 ### 10. Evitar duplicados en la tabla de trabajos
-**Acordada · paso 2**
+**Aplicada · 2026-12-29**
 
 - **Por qué:** `(printer_id, external_job_id)` identifica un trabajo. Un trabajo con dos colores genera dos movimientos, por lo que la clave no puede ser única en `stock_ledger`.
 - **Alternativa:** detectar duplicados por nombre y fecha, menos fiable porque se puede repetir una impresión.
 - **Trade-off:** cada importador debe aportar un identificador estable.
 
 ### 11. Tres tipos de gramos
-**Acordada · paso 2**
+**Aplicada · 2026-12-29**
 
 - **Impresión:** la pieza, incluidos los soportes.
 - **Purga:** lo expulsado al cambiar de filamento, incluida la torre de purga.
@@ -174,7 +198,7 @@ SQLite se añade en el paso 2.
 - **Trade-off:** oxlint tiene menos plugins disponibles.
 
 ### 17. SQLAlchemy y Alembic para los datos
-**Acordada · paso 2**
+**Aplicada · 2026-12-29**
 
 - **Por qué:** las tablas se definen como clases de Python y los cambios quedan versionados. Son herramientas muy usadas y documentadas.
 - **Alternativas:** el módulo `sqlite3` de Python, sin dependencias pero con más SQL manual y migraciones propias; o SQLModel, más breve pero con otra capa por encima de SQLAlchemy.
@@ -186,3 +210,48 @@ SQLite se añade en el paso 2.
 - **Por qué:** `.venv` aísla el proyecto del resto de Python del ordenador, con herramientas que ya incluye Python.
 - **Alternativas:** Conda, pensado sobre todo para ciencia de datos; o uv, más rápido pero otra herramienta que instalar.
 - **Trade-off:** se fijan las versiones de las dependencias directas, pero no las de las que ellas instalan.
+
+### 19. Un único programa al final
+**Acordada · después del MVP**
+
+- **Por qué:** para usar la aplicación no debería hacer falta abrir dos terminales ni instalar Python o Node.js.
+- **Cómo:** al compilar, la interfaz se convierte en archivos normales que FastAPI puede servir, así que queda un solo proceso. Después, PyInstaller lo reúne en un programa de Windows.
+- **Ya preparado:** las dependencias de desarrollo están separadas, la aplicación crea sus tablas al arrancar y `BAMBU_TRACKER_DB` permite cambiar dónde se guardan los datos.
+- **Alternativa:** Docker, útil para un servidor, pero obliga a instalar Docker en cada ordenador.
+- **Trade-off:** el programa ocupará bastante más que el código, y Windows puede mostrar un aviso al abrirlo si no está firmado.
+
+### 20. Decimales exactos
+**Aplicada · 2026-12-29**
+
+- **Por qué:** `float` comete pequeños errores (`0.1 + 0.2` no es `0.3`) que se acumularían en el historial. En Python se usa `Decimal`, y en SQLite, enteros en centésimas: 12.34 g se guarda como 1234.
+- **Alternativa:** guardar `float` y redondear al mostrar, más simple pero sin garantía de que las sumas cuadren.
+- **Trade-off:** al abrir la base de datos con otra herramienta, gramos y precios aparecen multiplicados por 100.
+
+### 21. Movimientos que no se pueden cambiar
+**Aplicada · 2026-12-29**
+
+- **Por qué:** la propia base de datos rechaza modificar o borrar filas de `stock_ledger`, aunque haya un error en el código. Los gramos iniciales también son un movimiento, así que la suma siempre da el restante.
+- **Alternativa:** confiar solo en el código de la aplicación.
+- **Trade-off:** un error se corrige con otro movimiento. Una bobina con historial se archiva, no se borra.
+
+### 22. Operaciones de una en una
+**Aplicada · 2026-12-29**
+
+- **Por qué:** cada transacción empieza con `BEGIN IMMEDIATE`, que reserva la base de datos. Dos clics seguidos en «descontar» no pueden leer el mismo estado y descontar dos veces.
+- **Alternativa:** permitir operaciones simultáneas y detectar los conflictos, más rápido con muchos usuarios pero más difícil de entender.
+- **Trade-off:** también las lecturas esperan su turno, algo inapreciable con un solo usuario.
+
+### 23. Permitir bobinas en negativo
+**Sustituida por la decisión 24 · 2026-12-29**
+
+- **Por qué:** si un trabajo gasta más de lo que consta, la impresión ya ha ocurrido. El negativo muestra que el dato inicial o algún consumo no era exacto.
+- **Alternativa:** rechazar el descuento, que dejaría trabajos reales sin registrar.
+- **Trade-off:** la interfaz tendrá que avisar claramente de estos casos.
+
+### 24. Varias bobinas por filamento, sin negativos
+**Aplicada · 2026-12-29**
+
+- **Por qué:** una bobina real no baja de 0. Cuando se acaba, se pone otra igual y la impresión continúa, así que un filamento puede salir de varias bobinas. Se vacían en orden y cada una tiene su movimiento.
+- **Si faltan gramos:** no se descuenta nada. Se añade la segunda bobina o se corrigen los gramos de la primera.
+- **Alternativa:** una tabla que guarde el reparto y el punto exacto de cada cambio, más precisa pero excesiva para un caso poco frecuente.
+- **Trade-off:** se supone que la primera bobina se gastó hasta 0. Los ajustes se aplican a la última y, si no cuadran, hay que revertir y confirmar de nuevo.

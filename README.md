@@ -8,7 +8,7 @@ Requiere Python 3.13 y Node.js 22.12 o superior. Solo hace falta la primera vez:
 ```powershell
 cd backend
 py -3.13 -m venv .venv
-.venv\Scripts\python -m pip install -r requirements.txt
+.venv\Scripts\python -m pip install -r requirements-dev.txt
 
 cd ..\frontend
 npm install
@@ -24,6 +24,8 @@ Hay dos programas: cada uno se arranca en su propia terminal.
 # Terminal 2, desde frontend/ (http://localhost:3000)
 npm run dev
 ```
+
+Los datos se guardan en `backend/data/bambu-tracker.db`, que se crea al arrancar. Para hacer una copia de seguridad, para el servidor y copia ese archivo.
 
 ## Comprobar el código
 ```powershell

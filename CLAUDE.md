@@ -6,9 +6,10 @@ MVP para monitorizar filamentos de una Bambu Lab P2S (modelo preparado para mult
 La especificación completa está en `docs/SPEC.md`: consúltala antes de planificar una funcionalidad.
 
 ## Stack
-- `backend/`: Python 3.13 + FastAPI; SQLite + SQLAlchemy + Alembic (desde el paso 2)
+- `backend/`: Python 3.13 + FastAPI; SQLite + SQLAlchemy + Alembic
 - `frontend/`: React + Vite + TypeScript + Tailwind CSS + Motion
 - Calidad: pytest y Ruff en Python; oxlint, Prettier y `tsc` en la interfaz
+- Objetivo final: empaquetarlo todo en un único programa. Las dependencias de la aplicación van en `requirements.txt` y las de desarrollo en `requirements-dev.txt`
 - Las reglas de negocio van solo en Python: la interfaz muestra datos y envía formularios
 
 ## Comandos
@@ -27,6 +28,7 @@ npm run dev
 .venv\Scripts\python -m pytest          # tests
 .venv\Scripts\python -m ruff check .    # detectar errores
 .venv\Scripts\python -m ruff format .   # dar formato
+.venv\Scripts\python -m alembic revision --autogenerate -m "Descripción"   # nueva migración tras cambiar models.py
 
 # Desde frontend/
 npm run lint          # detectar errores
@@ -37,6 +39,7 @@ npm run build         # compilar para producción
 
 ## Reglas de oro
 - Todo descuento de stock pasa por `stock_ledger` (nunca restar `remaining_grams` directo).
+- Los gramos solo cambian mediante las funciones de `backend/app/db/ledger.py`, dentro de una transacción.
 - Ingesta idempotente: `(printer_id, external_job_id)` es único en la tabla de trabajos.
 - Separar `print_grams`, `purge_grams` y `waste_grams`.
 - No guardar secretos ni credenciales en logs o código.

@@ -1,0 +1,169 @@
+"""Tablas de la base de datos. Cada clase es una tabla y cada atributo, una columna."""
+
+from datetime import UTC, date, datetime
+from decimal import Decimal
+from enum import StrEnum
+
+from sqlalchemy import (
+    CheckConstraint,
+    Enum,
+    ForeignKey,
+    MetaData,
+    UniqueConstraint,
+)
+from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
+
+from app.db.types import TwoDecimals, UtcDateTime
+
+
+class PrintResult(StrEnum):
+    """Cómo terminó la impresión."""
+
+    SUCCESS = "success"
+    FAILED = "failed"
+    CANCELLED = "cancelled"
+
+
+class StockStatus(StrEnum):
+    """Qué ha pasado con el stock de un trabajo."""
+
+    PENDING = "pending"  # Importado, sin descontar
+    APPLIED = "applied"  # Descontado
+    REVERTED = "reverted"  # Se descontó y luego se devolvió
+
+
+class LedgerType(StrEnum):
+    """Motivo de un movimiento de stock."""
+
+    INITIAL = "initial"
+    CONSUMPTION = "consumption"
+    ADJUSTMENT = "adjustment"
+    REVERSAL = "reversal"
+
+
+def text_enum(enum_class: type[StrEnum]) -> Enum:
+    """Guarda el valor como texto; la base de datos rechaza los desconocidos."""
+    return Enum(
+        enum_class,
+        native_enum=False,
+        create_constraint=True,
+        name=enum_class.__name__.lower(),
+        values_callable=lambda members: [member.value for member in members],
+    )
+
+
+def now() -> datetime:
+    return datetime.now(UTC)
+
+
+class Base(DeclarativeBase):
+    # Da nombres previsibles a las restricciones, necesarios para migrarlas después.
+    metadata = MetaData(
+        naming_convention={
+            "ix": "ix_%(table_name)s_%(column_0_name)s",
+            "uq": "uq_%(table_name)s_%(column_0_name)s",
+            "ck": "ck_%(table_name)s_%(constraint_name)s",
+            "fk": "fk_%(table_name)s_%(column_0_name)s",
+            "pk": "pk_%(table_name)s",
+        }
+    )
+
+
+class Printer(Base):
+    __tablename__ = "printers"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    name: Mapped[str]
+    model: Mapped[str]
+    connection_mode: Mapped[str] = mapped_column(default="manual")
+    created_at: Mapped[datetime] = mapped_column(UtcDateTime, default=now)
+
+
+class Spool(Base):
+    """Bobina. Se crea con `ledger.create_spool`, que anota sus gramos iniciales."""
+
+    __tablename__ = "spools"
+    __table_args__ = (
+        CheckConstraint("initial_grams > 0", name="initial_grams_positive"),
+        CheckConstraint("price >= 0", name="price_not_negative"),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    material: Mapped[str]
+    color_name: Mapped[str]
+    color_hex: Mapped[str]
+    brand: Mapped[str]
+    store: Mapped[str | None]
+    purchase_date: Mapped[date | None]
+    price: Mapped[Decimal | None] = mapped_column(TwoDecimals)
+    initial_grams: Mapped[Decimal] = mapped_column(TwoDecimals)
+    # Solo lo modifica app/db/ledger.py, junto con su movimiento.
+    remaining_grams: Mapped[Decimal] = mapped_column(TwoDecimals)
+    is_archived: Mapped[bool] = mapped_column(default=False)
+    created_at: Mapped[datetime] = mapped_column(UtcDateTime, default=now)
+
+
+class PrintJob(Base):
+    """Trabajo de impresión importado."""
+
+    __tablename__ = "print_jobs"
+    __table_args__ = (
+        # Impide guardar dos veces el mismo trabajo de la misma impresora.
+        UniqueConstraint("printer_id", "external_job_id"),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    printer_id: Mapped[int] = mapped_column(ForeignKey("printers.id"))
+    external_job_id: Mapped[str]
+    name: Mapped[str]
+    finished_at: Mapped[datetime] = mapped_column(UtcDateTime)
+    result: Mapped[PrintResult] = mapped_column(text_enum(PrintResult))
+    stock_status: Mapped[StockStatus] = mapped_column(
+        text_enum(StockStatus), default=StockStatus.PENDING
+    )
+    created_at: Mapped[datetime] = mapped_column(UtcDateTime, default=now)
+
+    usages: Mapped[list["JobUsage"]] = relationship(
+        back_populates="job", order_by="JobUsage.id"
+    )
+
+
+class JobUsage(Base):
+    """Consumo de un filamento dentro de un trabajo: una fila por filamento."""
+
+    __tablename__ = "job_usages"
+    __table_args__ = (
+        CheckConstraint(
+            "print_grams >= 0 AND purge_grams >= 0 AND waste_grams >= 0",
+            name="grams_not_negative",
+        ),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    job_id: Mapped[int] = mapped_column(ForeignKey("print_jobs.id"), index=True)
+    # Lo que dice la impresora, por ejemplo «PLA negro». Ayuda a elegir la bobina.
+    filament: Mapped[str]
+    # Última bobina usada; vacío hasta confirmarla. Si hubo varias, lo que salió
+    # de cada una está en stock_ledger.
+    spool_id: Mapped[int | None] = mapped_column(ForeignKey("spools.id"))
+    print_grams: Mapped[Decimal] = mapped_column(TwoDecimals)
+    purge_grams: Mapped[Decimal] = mapped_column(TwoDecimals)
+    waste_grams: Mapped[Decimal] = mapped_column(TwoDecimals)
+
+    job: Mapped[PrintJob] = relationship(back_populates="usages")
+
+
+class LedgerEntry(Base):
+    """Movimiento de stock. Solo se añaden: no se modifican ni se borran."""
+
+    __tablename__ = "stock_ledger"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    spool_id: Mapped[int] = mapped_column(ForeignKey("spools.id"), index=True)
+    # Vacío en el alta y en las correcciones, que no vienen de ningún trabajo.
+    job_id: Mapped[int | None] = mapped_column(ForeignKey("print_jobs.id"), index=True)
+    type: Mapped[LedgerType] = mapped_column(text_enum(LedgerType))
+    # Negativo si sale filamento de la bobina y positivo si entra.
+    delta_grams: Mapped[Decimal] = mapped_column(TwoDecimals)
+    note: Mapped[str]
+    created_at: Mapped[datetime] = mapped_column(UtcDateTime, default=now)
