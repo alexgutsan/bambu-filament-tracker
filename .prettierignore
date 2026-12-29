@@ -1,0 +1,8 @@
+# Archivos generados
+.next/
+package-lock.json
+next-env.d.ts
+
+# La documentación y la configuración de Claude se formatean a mano
+*.md
+.claude/

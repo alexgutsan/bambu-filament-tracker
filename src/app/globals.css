@@ -1,0 +1,38 @@
+@import "tailwindcss";
+
+/* Colores base del tema claro. */
+:root {
+  --fondo: #f4f6f3;
+  --panel: #ffffff;
+  --texto: #18211c;
+  --texto-suave: #56635b;
+  --borde: #d9dfd9;
+  --acento: #08783a;
+}
+
+/* Si el sistema operativo usa modo oscuro, solo cambian estos valores. */
+@media (prefers-color-scheme: dark) {
+  :root {
+    --fondo: #111613;
+    --panel: #1a211d;
+    --texto: #edf2ee;
+    --texto-suave: #a3b0a8;
+    --borde: #2d3731;
+    --acento: #4fd485;
+  }
+}
+
+/* Convierte los colores en clases de Tailwind: bg-fondo, text-acento... */
+@theme inline {
+  --color-fondo: var(--fondo);
+  --color-panel: var(--panel);
+  --color-texto: var(--texto);
+  --color-texto-suave: var(--texto-suave);
+  --color-borde: var(--borde);
+  --color-acento: var(--acento);
+}
+
+body {
+  background: var(--fondo);
+  color: var(--texto);
+}
