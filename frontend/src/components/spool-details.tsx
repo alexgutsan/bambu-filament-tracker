@@ -1,5 +1,5 @@
 import { animate, useMotionValue, useReducedMotion } from "motion/react";
-import { useEffect, useState } from "react";
+import { Fragment, useEffect, useState } from "react";
 import { api, type Spool } from "../api";
 import { formatDay, formatGrams, formatJobs, formatPrice } from "../format";
 import { buttonStyles } from "../styles";
@@ -58,15 +58,13 @@ export function SpoolDetails({
     }
   }
 
-  // Une los datos que existan: "Bambu Lab, 19,99 €, Tienda, 1 dic 2026".
+  // Datos de la compra: [nombre, valor]. Los que no se han escrito no salen.
   const facts = [
-    spool.brand,
-    spool.price && formatPrice(spool.price),
-    spool.store,
-    spool.purchase_date && formatDay(spool.purchase_date),
-  ]
-    .filter(Boolean)
-    .join(", ");
+    ["Marca", spool.brand],
+    ["Precio", spool.price && formatPrice(spool.price)],
+    ["Tienda", spool.store],
+    ["Comprada", spool.purchase_date && formatDay(spool.purchase_date)],
+  ].filter(([, value]) => value);
 
   return (
     <Dialog
@@ -114,7 +112,14 @@ export function SpoolDetails({
               ? `Usada en ${formatJobs(spool.job_count)}`
               : "Sin trabajos todavía"}
           </p>
-          <p className="break-words">{facts}</p>
+          <dl className="mt-3 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-left text-sm">
+            {facts.map(([name, value]) => (
+              <Fragment key={name}>
+                <dt className="text-texto-suave">{name}</dt>
+                <dd className="min-w-0 break-words">{value}</dd>
+              </Fragment>
+            ))}
+          </dl>
         </div>
       </div>
 

@@ -13,8 +13,9 @@ Aplicación web local para monitorizar el consumo de filamento en una impresora 
   - Campos mínimos: material (PLA, PETG, ABS, etc.), color (nombre + HEX), marca, tienda, fecha de compra, precio de compra, gramos iniciales, gramos restantes y estado.
 - **Conexión e historial de impresiones:**
   - Conector aislado (`PrinterConnector`) que permita:
-    1. Importar/leer historial de impresiones (con soporte inicial para *fixtures*/JSON/3MF y el historial de la nube de Bambu Lab).
-    2. Ver lista de trabajos (nombre, fecha, estado, impresora, consumo total).
+    1. Traer el historial de impresiones de la nube de Bambu Lab.
+    2. Añadir a mano un trabajo que no esté en ese historial. Se elige la bobina y se descuenta al guardar.
+    3. Ver lista de trabajos (nombre, fecha, duración, estado, impresora, consumo total).
 - **Desglose y descuento de consumo:**
   - Registrar por trabajo y filamento un solo dato de gramos: todo lo que sale de la bobina, purga incluida.
   - Un trabajo anterior al inventario se puede marcar como **ya contado**: no descuenta, pero cuenta en las estadísticas.
@@ -34,7 +35,7 @@ Aplicación web local para monitorizar el consumo de filamento en una impresora 
 - Nunca restar `remaining_grams` directamente en la tabla de bobinas sin insertar un movimiento en `stock_ledger`.
 - Todo el stock sale de los movimientos: los gramos iniciales también son uno. Un movimiento no se modifica ni se borra.
 - Eliminar una bobina o un trabajo lo oculta de la aplicación, pero conserva sus movimientos. Al eliminar un trabajo descontado, el usuario elige si los gramos vuelven a las bobinas.
-- Reimportar un trabajo eliminado desde un archivo lo recupera; traerlo de la nube, no. Si seguía descontado, no se descuenta otra vez.
+- Un trabajo eliminado no vuelve a aparecer al traer el historial.
 - Una bobina nunca queda en negativo. Si no tiene gramos suficientes, no se descuenta nada y el usuario elige: añadir la bobina con la que continuó la impresión o corregir los gramos de la primera.
 - Si un filamento usa varias bobinas, se vacían en el orden indicado y cada una tiene su movimiento.
 - Un trabajo revertido se puede volver a descontar, por ejemplo con otra bobina, pero solo si el usuario lo confirma.

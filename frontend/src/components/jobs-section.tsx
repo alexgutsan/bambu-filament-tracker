@@ -1,4 +1,4 @@
-import { useState, type ChangeEvent } from "react";
+import { useState } from "react";
 import { api, type Job, type Printer, type Spool } from "../api";
 import { formatJobs } from "../format";
 import { buttonStyles, cardStyle, titleStyle } from "../styles";
@@ -6,6 +6,7 @@ import { ConnectDialog } from "./connect-dialog";
 import { FormDialog } from "./form-dialog";
 import { Icon } from "./icon";
 import { JobRow } from "./job-row";
+import { ManualJobForm } from "./manual-job-form";
 
 // El historial entero puede tener cientos de trabajos: se muestran por tandas.
 const BATCH = 30;
@@ -30,45 +31,28 @@ export function JobsSection({
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
-  const [open, setOpen] = useState<"connect" | "skip" | null>(null);
+  const [open, setOpen] = useState<"connect" | "add" | "skip" | null>(null);
   const [visible, setVisible] = useState(BATCH);
   const pending = jobs.filter((job) => job.stock_status === "pending").length;
 
-  /** Trae trabajos de donde sea y cuenta el resultado. */
-  async function bring(
-    load: () => Promise<{
-      created: number;
-      already_imported: number;
-      left_out?: number;
-    }>,
-  ) {
+  async function bringJobs() {
+    if (!printer) return;
     setMessage("");
     setError("");
     setBusy(true);
     try {
-      const result = await load();
+      const result = await api.importJobs(printer.id);
       let text = `Trabajos nuevos: ${result.created}. Ya estaban: ${result.already_imported}.`;
-      if (result.left_out) {
+      if (result.left_out > 0) {
         text += ` Sin traer, por estar en curso o incompletos: ${result.left_out}.`;
       }
+      await onChange(); // Primero la lista y luego el mensaje.
       setMessage(text);
     } catch (problem) {
       setError((problem as Error).message);
+      await onChange(); // Si el acceso ha caducado, hay que saberlo.
     }
-    // También tras un error: si el acceso ha caducado, hay que saberlo.
-    await onChange();
     setBusy(false);
-  }
-
-  const bringFromCloud = () =>
-    printer && bring(() => api.importCloudJobs(printer.id));
-
-  async function importFile(event: ChangeEvent<HTMLInputElement>) {
-    const input = event.currentTarget;
-    const file = input.files?.[0];
-    if (!file || !printer) return;
-    await bring(async () => api.importJobs(printer.id, await file.text()));
-    input.value = ""; // Permite volver a elegir el mismo archivo.
   }
 
   return (
@@ -86,22 +70,15 @@ export function JobsSection({
         </div>
         {printer && (
           <div className="flex flex-wrap items-center gap-2">
-            {/* El campo de archivo está oculto; la etiqueta hace de botón. */}
-            <label
-              className={`${buttonStyles.secondary} has-focus-visible:outline-2`}
+            <button
+              onClick={() => setOpen("add")}
+              className={buttonStyles.secondary}
             >
-              Importar archivo
-              <input
-                type="file"
-                accept=".json,application/json"
-                onChange={importFile}
-                disabled={busy}
-                className="sr-only"
-              />
-            </label>
+              Añadir trabajo
+            </button>
             <button
               onClick={() =>
-                connected ? void bringFromCloud() : setOpen("connect")
+                connected ? void bringJobs() : setOpen("connect")
               }
               disabled={busy}
               className={`${buttonStyles.primary} flex items-center gap-2`}
@@ -173,7 +150,15 @@ export function JobsSection({
       {open === "connect" && (
         <ConnectDialog
           onClose={() => setOpen(null)}
-          onConnected={() => void bringFromCloud()}
+          onConnected={() => void bringJobs()}
+        />
+      )}
+      {open === "add" && printer && (
+        <ManualJobForm
+          printer={printer}
+          spools={spools}
+          onClose={() => setOpen(null)}
+          onSaved={onChange}
         />
       )}
       {open === "skip" && printer && (

@@ -53,8 +53,7 @@ export function Shelf({
   return (
     <section
       aria-label={`Estantería de ${material}`}
-      // Van de dos en dos. Si la última queda sola, se centra y es más ancha.
-      className="mueble mx-auto flex w-full max-w-3xl flex-col lg:last:odd:col-span-2"
+      className="mueble mx-auto flex w-full max-w-3xl flex-1 flex-col"
     >
       <header className="relative z-1 flex flex-wrap items-baseline justify-between gap-x-3 rounded-t-lg border-b-3 border-madera-oscura bg-madera px-5 py-3 shadow-md">
         <h3 className="min-w-0 text-2xl font-extrabold tracking-tight break-words">

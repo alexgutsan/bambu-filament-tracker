@@ -11,16 +11,17 @@ Bambu Lab no documenta esta API: puede cambiar sin avisar.
 """
 
 import re
+from dataclasses import dataclass
+from datetime import datetime
 from decimal import Decimal
 
 import httpx2 as httpx
 from pydantic import AwareDatetime, BaseModel, ValidationError
 
 from app.connectors.color_names import color_name
-from app.connectors.json_file import ImportedFilament, ImportedJob
 from app.connectors.token_store import delete_token, read_token, save_token
 from app.db.models import PrintResult
-from app.domain.consumption import StockError, to_grams
+from app.domain.consumption import Consumption, StockError
 
 API = "https://api.bambulab.com"
 LOGIN = "/v1/user-service/user/login"
@@ -46,6 +47,18 @@ class RejectedDataError(CloudError):
     """Bambu Lab ha entendido la petición, pero no acepta el correo o el código."""
 
 
+@dataclass(frozen=True)
+class ImportedJob:
+    """Un trabajo ya convertido a nuestros datos."""
+
+    id: str
+    name: str
+    started_at: datetime | None
+    finished_at: datetime
+    result: PrintResult
+    consumptions: list[Consumption]
+
+
 class CloudFilament(BaseModel):
     """Un filamento de un trabajo. Solo se declara lo que usamos."""
 
@@ -59,6 +72,7 @@ class CloudTask(BaseModel):
 
     id: int
     title: str | None = None
+    startTime: AwareDatetime | None = None
     endTime: AwareDatetime
     status: int
     weight: Decimal = Decimal(0)  # Gramos previstos, con la purga incluida.
@@ -195,36 +209,34 @@ def _to_job(data: dict) -> ImportedJob | None:
         if task.status not in RESULTS:
             return None
         return ImportedJob(
-            # El prefijo evita coincidir con los trabajos de un archivo.
+            # El prefijo evita coincidir con los trabajos añadidos a mano.
             id=f"nube-{task.id}",
             name=(task.title or "").strip()[:200] or "Sin nombre",
+            started_at=task.startTime,
             finished_at=task.endTime,
             result=RESULTS[task.status],
-            filaments=_filaments(task),
+            consumptions=_consumptions(task),
         )
     except (ValidationError, StockError):
         return None
 
 
-def _filaments(task: CloudTask) -> list[ImportedFilament]:
-    filaments = [
-        _to_filament(filament)
+def _consumptions(task: CloudTask) -> list[Consumption]:
+    consumptions = [
+        _to_consumption(filament)
         for filament in task.amsDetailMapping or []
         if filament.weight > 0
     ]
     # Sin detalle solo se sabe el total: la bobina se elige al descontar.
-    return filaments or [
-        ImportedFilament(name="Filamento sin identificar", grams=to_grams(task.weight))
-    ]
+    return consumptions or [Consumption("Filamento sin identificar", task.weight)]
 
 
-def _to_filament(filament: CloudFilament) -> ImportedFilament:
+def _to_consumption(filament: CloudFilament) -> Consumption:
     material = (filament.filamentType or "").strip() or "Filamento"
-    grams = to_grams(filament.weight)
     if not re.fullmatch(r"[0-9a-fA-F]{8}", filament.targetColor or ""):
-        return ImportedFilament(name=material, grams=grams)
+        return Consumption(material, filament.weight)
     # Se quita la opacidad, que son los dos últimos dígitos.
     color_hex = f"#{filament.targetColor[:6].lower()}"
-    return ImportedFilament(
-        name=f"{material} {color_name(color_hex)}", grams=grams, color_hex=color_hex
+    return Consumption(
+        f"{material} {color_name(color_hex)}", filament.weight, color_hex
     )

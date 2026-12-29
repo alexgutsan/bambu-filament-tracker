@@ -9,13 +9,16 @@ import { Spool3D } from "./spool-3d";
 import { SpoolDetails } from "./spool-details";
 import { SpoolForm } from "./spool-form";
 
-/** Separa las bobinas por material. Primero, el que tenga más bobinas. */
+/** Separa las bobinas por material: primero PLA y luego, de más a menos bobinas. */
 function groupByMaterial(spools: Spool[]): [string, Spool[]][] {
   // En mayúsculas, para que "pla" y "PLA" vayan juntos.
   const groups = Map.groupBy(spools, (spool) => spool.material.toUpperCase());
   return [...groups].sort(
     ([nameA, a], [nameB, b]) =>
-      b.length - a.length || nameA.localeCompare(nameB),
+      // true cuenta como 1 y false como 0. Si una resta da 0, decide la siguiente.
+      Number(nameB === "PLA") - Number(nameA === "PLA") ||
+      b.length - a.length ||
+      nameA.localeCompare(nameB),
   );
 }
 
@@ -39,6 +42,10 @@ export function Library({ spools, colors, restock, onChange }: LibraryProps) {
     .filter((spool) => spool.is_archived === viewingArchived)
     .sort((a, b) => colorOrder(a.color_hex) - colorOrder(b.color_hex));
   const groups = groupByMaterial(visible);
+  // El primer mueble va a la izquierda y los demás, apilados a la derecha.
+  const columns = [groups.slice(0, 1), groups.slice(1)].filter(
+    (column) => column.length > 0,
+  );
   // Si se archiva o elimina la elegida, deja de encontrarse y su ficha se cierra.
   const selected = visible.find((spool) => spool.id === selectedId);
   // Trabajos de cada color y colores que conviene reponer, para las etiquetas.
@@ -86,17 +93,22 @@ export function Library({ spools, colors, restock, onChange }: LibraryProps) {
         // key repite la animación de entrada al cambiar de lista.
         <div
           key={String(viewingArchived)}
-          className="grid gap-x-6 gap-y-10 lg:grid-cols-2"
+          // Con dos muebles, los dos miden lo mismo. Con más, cada uno su altura.
+          className={`grid gap-x-6 gap-y-10 ${columns.length > 1 ? "lg:grid-cols-2" : ""} ${groups.length > 2 ? "items-start" : ""}`}
         >
-          {groups.map(([material, group]) => (
-            <Shelf
-              key={material}
-              material={material}
-              spools={group}
-              jobCounts={jobCounts}
-              lowColors={lowColors}
-              onSelect={(spool) => setSelectedId(spool.id)}
-            />
+          {columns.map((column) => (
+            <div key={column[0][0]} className="flex min-w-0 flex-col gap-10">
+              {column.map(([material, group]) => (
+                <Shelf
+                  key={material}
+                  material={material}
+                  spools={group}
+                  jobCounts={jobCounts}
+                  lowColors={lowColors}
+                  onSelect={(spool) => setSelectedId(spool.id)}
+                />
+              ))}
+            </div>
           ))}
         </div>
       ) : (

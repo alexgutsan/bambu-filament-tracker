@@ -7,6 +7,7 @@ deshace todo y nunca queda un descuento a medias.
 
 from datetime import date, datetime
 from decimal import Decimal
+from uuid import uuid4
 
 from sqlalchemy import Subquery, func, select, update
 from sqlalchemy.orm import Session
@@ -114,12 +115,13 @@ def register_job(
     finished_at: datetime,
     result: PrintResult,
     consumptions: list[Consumption],
-    recover_deleted: bool = True,
+    started_at: datetime | None = None,
 ) -> tuple[PrintJob, bool]:
-    """Guarda un trabajo importado, todavía sin descontar.
+    """Guarda un trabajo, todavía sin descontar.
 
-    Devuelve el trabajo y si es nuevo. Si ya existía, lo devuelve sin cambiar
-    nada. Si se había eliminado, vuelve a aparecer solo con `recover_deleted`.
+    Devuelve el trabajo y si es nuevo. Si ya existía, lo devuelve sin tocar
+    sus gramos ni su estado, aunque esté eliminado: así no reaparece cada vez
+    que se trae el historial.
     """
     if not external_job_id.strip():
         raise StockError("El trabajo necesita un identificador.")
@@ -131,7 +133,10 @@ def register_job(
             PrintJob.external_job_id == external_job_id,
         )
     )
-    if existing and (existing.deleted_at is None or not recover_deleted):
+    if existing:
+        # Lo único que se completa: antes no se guardaba la hora de inicio.
+        if existing.started_at is None:
+            existing.started_at = started_at
         return existing, False
 
     usages = [
@@ -142,20 +147,11 @@ def register_job(
         )
         for consumption in consumptions
     ]
-    if existing:
-        existing.deleted_at = None
-        # Si seguía descontado, se deja igual para no descontarlo dos veces.
-        # Si no, empieza de cero con los datos del archivo.
-        if existing.stock_status != StockStatus.APPLIED:
-            existing.stock_status = StockStatus.PENDING
-            existing.usages = usages
-        session.flush()
-        return existing, True
-
     job = PrintJob(
         printer_id=printer_id,
         external_job_id=external_job_id,
         name=name,
+        started_at=started_at,
         finished_at=finished_at,
         result=result,
         stock_status=StockStatus.PENDING,
@@ -216,6 +212,37 @@ def _consume(
             "con la que continuaste o corrige los gramos de la que elegiste.",
             usage.id,
         )
+
+
+def add_manual_job(
+    session: Session,
+    *,
+    printer_id: int,
+    name: str,
+    finished_at: datetime,
+    grams_by_spool: list[tuple[int, Decimal]],
+) -> None:
+    """Guarda un trabajo escrito a mano y lo descuenta en el momento.
+
+    `grams_by_spool` contiene parejas (id_bobina, gramos). No hace falta
+    confirmar nada después: el usuario ya ha dicho de qué bobina salió.
+    """
+    consumptions = []
+    for spool_id, grams in grams_by_spool:
+        spool = _get(session, Spool, spool_id, "la bobina")
+        consumptions.append(Consumption(_label(spool), grams, spool.color_hex))
+    job, _ = register_job(
+        session,
+        printer_id=printer_id,
+        external_job_id=f"manual-{uuid4()}",  # Un identificador que no se repite.
+        name=name,
+        finished_at=finished_at,
+        result=PrintResult.SUCCESS,
+        consumptions=consumptions,
+    )
+    # Los consumos se guardan en el mismo orden en que llegan.
+    pairs = zip(job.usages, grams_by_spool, strict=True)
+    apply_job(session, job.id, {usage.id: [spool_id] for usage, (spool_id, _) in pairs})
 
 
 def skip_job(session: Session, job_id: int) -> None:

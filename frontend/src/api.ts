@@ -47,6 +47,8 @@ export type Job = {
   id: number;
   name: string;
   finished_at: string;
+  /** Lo que tardó, o cuánto llevaba al fallar. null si no se sabe. */
+  duration_minutes: number | null;
   result: "success" | "failed" | "cancelled";
   stock_status: "pending" | "applied" | "reverted" | "skipped";
   total_grams: string;
@@ -61,6 +63,11 @@ export type Summary = {
   initial_grams: string;
   job_count: number;
   total_grams: string;
+  /** Lo que costó ese filamento; null si ninguna bobina tiene precio. */
+  money_spent: string | null;
+  /** Lo pagado por las bobinas; null si ninguna tiene precio. */
+  spools_price: string | null;
+  print_minutes: number;
 };
 
 /** Un puesto del ranking de colores. */
@@ -83,8 +90,20 @@ export type ColorToRestock = {
   job_count: number;
 };
 
-/** Resultado de traer trabajos, de un archivo o de la nube. */
-export type ImportResult = { created: number; already_imported: number };
+/** Resultado de traer el historial de Bambu Lab. */
+export type ImportResult = {
+  created: number;
+  already_imported: number;
+  /** En curso o incompletos: no se han podido traer. */
+  left_out: number;
+};
+
+/** Un trabajo escrito a mano, con las bobinas que gastó. */
+export type ManualJob = {
+  name: string;
+  finished_at: string;
+  usages: { spool_id: number; grams: string }[];
+};
 
 /** Error de Python: a las bobinas elegidas les faltan gramos. */
 export class MissingGramsError extends Error {
@@ -168,15 +187,10 @@ export const api = {
   listMovements: (id: number) => request<Movement[]>(`/spools/${id}/ledger`),
 
   listJobs: () => request<Job[]>("/jobs"),
-  importJobs: (printerId: number, content: string) =>
-    request<ImportResult>(`/printers/${printerId}/import`, "POST", {
-      content,
-    }),
-  importCloudJobs: (printerId: number) =>
-    request<ImportResult & { left_out: number }>(
-      `/printers/${printerId}/import-cloud`,
-      "POST",
-    ),
+  importJobs: (printerId: number) =>
+    request<ImportResult>(`/printers/${printerId}/import`, "POST"),
+  addJob: (printerId: number, job: ManualJob) =>
+    request<void>(`/printers/${printerId}/jobs`, "POST", job),
   skipJob: (id: number) => request<void>(`/jobs/${id}/skip`, "POST"),
   skipPendingJobs: (printerId: number) =>
     request<void>(`/printers/${printerId}/skip-pending`, "POST"),

@@ -1,7 +1,7 @@
 import { AnimatePresence, motion } from "motion/react";
 import { useState } from "react";
 import { api, type Job, type Spool, type Usage } from "../api";
-import { formatDayAndTime, formatGrams } from "../format";
+import { formatDayAndTime, formatDuration, formatGrams } from "../format";
 import { buttonStyles, cardStyle } from "../styles";
 import { AdjustForm } from "./adjust-form";
 import { ApplyForm } from "./apply-form";
@@ -69,6 +69,12 @@ export function JobRow({ job, spools, onChange }: JobRowProps) {
           </span>
           <span className="block text-sm text-texto-suave">
             {result.text}, {formatDayAndTime(job.finished_at)}
+            {job.duration_minutes !== null && (
+              <span className="block">
+                {job.result === "success" ? "Tardó" : "Duró"}{" "}
+                {formatDuration(job.duration_minutes)}
+              </span>
+            )}
           </span>
         </span>
         {/* En el móvil van en una línea; en pantallas anchas, "contents" hace

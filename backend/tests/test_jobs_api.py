@@ -1,11 +1,37 @@
 """Tests de los trabajos, desde el archivo hasta el stock."""
 
-import json
-from pathlib import Path
+from datetime import UTC, datetime
 
 import pytest
 
-EXAMPLE = Path(__file__).parents[2] / "ejemplos" / "trabajos.json"
+from app.connectors import bambu_cloud
+from app.connectors.bambu_cloud import ImportedJob
+from app.db.models import PrintResult
+from app.domain.consumption import Consumption
+
+# Lo que entrega Bambu Lab en estos tests: (nombre, consumos), por orden de fecha.
+EXAMPLE = [
+    ("Maceta", [Consumption("PLA Negro", 105), Consumption("PLA Rojo", 57)]),
+    ("Soporte de auriculares", [Consumption("PLA Negro", 39.65)]),
+    ("Casco", [Consumption("PLA Negro", 882.5)]),
+]
+
+
+@pytest.fixture(autouse=True)
+def history(monkeypatch):
+    """Sustituye la descarga: ningún test sale a internet."""
+    jobs = [
+        ImportedJob(
+            id=f"nube-{day}",
+            name=name,
+            started_at=None,
+            finished_at=datetime(2026, 12, day, tzinfo=UTC),
+            result=PrintResult.SUCCESS,
+            consumptions=consumptions,
+        )
+        for day, (name, consumptions) in enumerate(EXAMPLE, 1)
+    ]
+    monkeypatch.setattr(bambu_cloud, "download_jobs", lambda: (jobs, 0))
 
 
 def new_spool(client, color: str, grams: int = 1000) -> int:
@@ -19,8 +45,8 @@ def new_spool(client, color: str, grams: int = 1000) -> int:
     return client.post("/api/spools", json=data).json()["id"]
 
 
-def import_file(client, content: str):
-    return client.post("/api/printers/1/import", json={"content": content})
+def import_jobs(client):
+    return client.post("/api/printers/1/import")
 
 
 def remaining(client) -> dict[int, float]:
@@ -34,10 +60,10 @@ def find_job(client, name: str) -> dict:
 
 @pytest.fixture
 def imported(client):
-    """La impresora y los trabajos del archivo de ejemplo."""
+    """La impresora y los tres trabajos de ejemplo."""
     client.post("/api/printers", json={"name": "Mi P2S", "model": "P2S"})
-    response = import_file(client, EXAMPLE.read_text(encoding="utf-8"))
-    assert response.json() == {"created": 3, "already_imported": 0}
+    response = import_jobs(client)
+    assert response.json() == {"created": 3, "already_imported": 0, "left_out": 0}
     return client
 
 
@@ -48,9 +74,9 @@ def apply(client, job: dict, *spools: list[int]):
 
 
 def test_importar_dos_veces_no_duplica(imported):
-    again = import_file(imported, EXAMPLE.read_text(encoding="utf-8"))
+    again = import_jobs(imported)
 
-    assert again.json() == {"created": 0, "already_imported": 3}
+    assert again.json() == {"created": 0, "already_imported": 3, "left_out": 0}
     jobs = imported.get("/api/jobs").json()
     assert [job["stock_status"] for job in jobs] == ["pending"] * 3
     assert "Casco" in jobs[0]["name"]  # El más reciente va primero.
@@ -98,48 +124,72 @@ def test_si_la_bobina_se_acaba_se_anade_otra(imported):
     assert remaining(client) == {old: 0, new: 157.5}
 
 
-@pytest.mark.parametrize(
-    ("change", "place"),
-    [
-        ({"finished_at": "2026-12-26T18:30:00"}, "finished_at"),  # Sin zona horaria
-        ({"result": "bien"}, "result"),
-        ({"filaments": []}, "filaments"),
-        ({"filaments": [{"name": "PLA", "grams": -1}]}, "grams"),
-    ],
-)
-def test_un_trabajo_mal_escrito_anula_toda_la_importacion(client, change, place):
-    client.post("/api/printers", json={"name": "Mi P2S", "model": "P2S"})
-    content = json.loads(EXAMPLE.read_text(encoding="utf-8"))
-    content["jobs"][2] |= change
-
-    response = import_file(client, json.dumps(content))
-
-    assert response.status_code == 409
-    assert place in response.json()["detail"]
-    assert client.get("/api/jobs").json() == []
-
-
-@pytest.mark.parametrize("content", ["", "hola", "[]", '{"otra": 1}'])
-def test_rechaza_archivos_que_no_son_de_trabajos(client, content):
-    client.post("/api/printers", json={"name": "Mi P2S", "model": "P2S"})
-
-    response = import_file(client, content)
-
-    assert response.status_code == 409
-    assert "formato" in response.json()["detail"]
-
-
 def test_importar_exige_una_impresora(client):
-    response = import_file(client, EXAMPLE.read_text(encoding="utf-8"))
+    response = import_jobs(client)
 
     assert response.status_code == 404
 
 
+# --- Añadir a mano ---
+
+
+def add_manual(client, *usages: tuple[int, float], **changes):
+    body = {
+        "name": "Llavero",
+        "finished_at": "2026-12-28T10:00:00+01:00",
+        "usages": [{"spool_id": id_, "grams": grams} for id_, grams in usages],
+    }
+    return client.post("/api/printers/1/jobs", json=body | changes)
+
+
+def test_un_trabajo_a_mano_se_descuenta_en_el_momento(imported):
+    client = imported
+    black, red = new_spool(client, "Negro"), new_spool(client, "Rojo")
+
+    assert add_manual(client, (black, 12.5), (red, 3)).status_code == 204
+
+    assert remaining(client) == {black: 987.5, red: 997}
+    job = find_job(client, "Llavero")
+    assert (job["stock_status"], job["total_grams"]) == ("applied", "15.50")
+    assert [u["filament"] for u in job["usages"]] == ["PLA Negro", "PLA Rojo"]
+    # Se puede repetir la misma pieza: es otro trabajo.
+    assert add_manual(client, (black, 12.5)).status_code == 204
+    assert remaining(client)[black] == 975
+    # Y revertir, como cualquier otro.
+    client.post(f"/api/jobs/{job['id']}/revert", json={"reason": "Error"})
+    assert remaining(client) == {black: 987.5, red: 1000}
+
+
+def test_un_trabajo_a_mano_que_falla_no_deja_nada_a_medias(imported):
+    client = imported
+    black, small = new_spool(client, "Negro"), new_spool(client, "Rojo", 10)
+
+    refused = add_manual(client, (black, 50), (small, 11))
+
+    assert refused.status_code == 409
+    assert "Faltan 1,00 g" in refused.json()["detail"]
+    assert remaining(client) == {black: 1000, small: 10}
+    assert len(client.get("/api/jobs").json()) == 3
+    assert add_manual(client, (999, 5)).status_code == 404
+
+
+@pytest.mark.parametrize(
+    "change",
+    [
+        {"name": " "},
+        {"usages": []},
+        {"usages": [{"spool_id": 1, "grams": 0}]},
+        {"finished_at": "2026-12-28T10:00:00"},  # Sin zona horaria
+    ],
+)
+def test_rechaza_trabajos_a_mano_mal_escritos(imported, change):
+    black = new_spool(imported, "Negro")
+
+    assert add_manual(imported, (black, 5), **change).status_code == 422
+    assert remaining(imported) == {black: 1000}
+
+
 # --- Eliminar ---
-
-
-def import_example(client) -> dict:
-    return import_file(client, EXAMPLE.read_text(encoding="utf-8")).json()
 
 
 def delete_job(client, job: dict, return_grams: bool):
@@ -166,36 +216,18 @@ def test_eliminar_un_trabajo_descontado(imported, return_grams, expected):
     assert response.status_code == 404
 
 
-def test_reimportar_un_trabajo_eliminado_lo_recupera_sin_descontar(imported):
+@pytest.mark.parametrize(("return_grams", "expected"), [(True, 1000), (False, 895)])
+def test_un_trabajo_eliminado_no_vuelve(imported, return_grams, expected):
     client = imported
     black, red = new_spool(client, "Negro"), new_spool(client, "Rojo")
     job = find_job(client, "Maceta")
     apply(client, job, [black], [red])
-    delete_job(client, job, return_grams=True)
+    delete_job(client, job, return_grams)
 
-    assert import_example(client) == {"created": 1, "already_imported": 2}
+    assert import_jobs(client).json()["created"] == 0
 
-    again = find_job(client, "Maceta")
-    assert (again["stock_status"], again["total_grams"]) == ("pending", "162.00")
-    assert remaining(client) == {black: 1000, red: 1000}
-    # Vuelve a funcionar como uno nuevo.
-    assert apply(client, again, [black], [red]).status_code == 204
-    assert remaining(client) == {black: 895, red: 943}
-
-
-def test_reimportar_uno_eliminado_sin_devolver_no_descuenta_dos_veces(imported):
-    client = imported
-    black, red = new_spool(client, "Negro"), new_spool(client, "Rojo")
-    job = find_job(client, "Maceta")
-    apply(client, job, [black], [red])
-    delete_job(client, job, return_grams=False)
-
-    import_example(client)
-
-    again = find_job(client, "Maceta")
-    assert again["stock_status"] == "applied"
-    assert apply(client, again, [black], [red]).status_code == 409
-    assert remaining(client) == {black: 895, red: 943}
+    assert len(client.get("/api/jobs").json()) == 2
+    assert remaining(client)[black] == expected
 
 
 def test_un_trabajo_sobrevive_a_la_bobina_que_uso(imported):
@@ -220,7 +252,7 @@ def test_un_trabajo_sobrevive_a_la_bobina_que_uso(imported):
 
 
 def test_resumen_sin_datos(client):
-    assert set(client.get("/api/summary").json().values()) == {0, "0"}
+    assert set(client.get("/api/summary").json().values()) == {0, "0", None}
 
 
 def test_resumen_del_gasto(imported):
@@ -237,6 +269,9 @@ def test_resumen_del_gasto(imported):
         "initial_grams": "2000.00",
         "job_count": 2,
         "total_grams": "201.65",
+        "money_spent": None,  # Ninguna bobina tiene precio.
+        "spools_price": None,
+        "print_minutes": 0,  # Estos trabajos no tienen hora de inicio.
     }
     assert client.get("/api/summary").json() == expected
 
@@ -248,6 +283,37 @@ def test_resumen_del_gasto(imported):
     delete_job(client, stand, return_grams=True)
     after = client.get("/api/summary").json()
     assert (after["job_count"], after["total_grams"]) == (1, "162.00")
+
+
+def test_dinero_gastado(imported):
+    client = imported
+    black, red = new_spool(client, "Negro"), new_spool(client, "Rojo", 500)
+
+    def set_price(spool_id: int, price: float) -> None:
+        spool = next(s for s in client.get("/api/spools").json() if s["id"] == spool_id)
+        client.put(f"/api/spools/{spool_id}", json=spool | {"price": price})
+
+    def money() -> str:
+        return client.get("/api/summary").json()["money_spent"]
+
+    set_price(black, 20)  # 0,02 € por gramo
+    set_price(red, 25)  # 0,05 € por gramo
+    assert money() == "0.00"
+    # Las archivadas suman en lo pagado por las bobinas; las eliminadas, no.
+    client.put(f"/api/spools/{red}/archived", json={"is_archived": True})
+    assert client.get("/api/summary").json()["spools_price"] == "45.00"
+    client.put(f"/api/spools/{red}/archived", json={"is_archived": False})
+    mistake = new_spool(client, "Azul")
+    set_price(mistake, 99)
+    client.delete(f"/api/spools/{mistake}")
+    assert client.get("/api/summary").json()["spools_price"] == "45.00"
+
+    apply(client, find_job(client, "Maceta"), [black], [red])
+    assert money() == "4.95"  # 105 x 0,02 + 57 x 0,05
+
+    # Sin bobina, se usa el precio medio: 45 € entre 1500 g, 0,03 € por gramo.
+    client.post("/api/printers/1/skip-pending")
+    assert money() == "32.61"  # 4,95 + (39,65 + 882,5) x 0,03
 
 
 # --- Uso de las bobinas y ranking de colores ---

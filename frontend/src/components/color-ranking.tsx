@@ -15,17 +15,39 @@ const steps = [
 const colorName = (color: ColorUse) =>
   `${color.material.toUpperCase()} ${color.color_name}`;
 
-/** Ranking de los colores usados en más trabajos. Python lo envía ordenado. */
-export function ColorRanking({ colors }: { colors: ColorUse[] }) {
+type Order = "jobs" | "grams";
+
+/** Los dos rankings, uno al lado del otro: por trabajos y por gramos. */
+export function ColorRankings({ colors }: { colors: ColorUse[] }) {
+  // Python los envía ordenados por trabajos; para el otro basta con reordenar.
+  const byGrams = colors.toSorted(
+    (a, b) => Number(b.total_grams) - Number(a.total_grams),
+  );
+  return (
+    <div className="grid gap-5 lg:grid-cols-2">
+      <ColorRanking title="Colores más usados" order="jobs" colors={colors} />
+      <ColorRanking
+        title="Colores más gastados"
+        order="grams"
+        colors={byGrams}
+      />
+    </div>
+  );
+}
+
+type ColorRankingProps = { title: string; order: Order; colors: ColorUse[] };
+
+/** Un ranking: podio con los tres primeros y lista con los demás. */
+function ColorRanking({ title, order, colors }: ColorRankingProps) {
   const podium = colors.slice(0, 3);
   const others = colors.slice(3);
 
   return (
     <section
-      aria-label="Colores más usados"
-      className={`${cardStyle} overflow-hidden p-6 sm:p-8`}
+      aria-label={title}
+      className={`${cardStyle} min-w-0 overflow-hidden p-6 sm:p-8`}
     >
-      <h3 className="text-2xl font-bold">Tus colores más usados</h3>
+      <h3 className="text-2xl font-bold">{title}</h3>
       {colors.length === 0 ? (
         <p className="mt-2">
           Aquí verás el ranking cuando descuentes tu primer trabajo.
@@ -34,7 +56,12 @@ export function ColorRanking({ colors }: { colors: ColorUse[] }) {
         <>
           <ol className="mx-auto mt-8 flex max-w-2xl items-end justify-center border-b-4 border-madera-oscura">
             {podium.map((color, index) => (
-              <PodiumStep key={colorName(color)} color={color} index={index} />
+              <PodiumStep
+                key={colorName(color)}
+                color={color}
+                index={index}
+                order={order}
+              />
             ))}
           </ol>
           {others.length > 0 && (
@@ -55,7 +82,7 @@ export function ColorRanking({ colors }: { colors: ColorUse[] }) {
                   <span className="min-w-0 flex-1 font-semibold break-words">
                     {colorName(color)}
                   </span>
-                  <Usage color={color} />
+                  <Usage color={color} order={order} />
                 </li>
               ))}
             </ol>
@@ -66,32 +93,38 @@ export function ColorRanking({ colors }: { colors: ColorUse[] }) {
   );
 }
 
-function Usage({ color }: { color: ColorUse }) {
+/** Los dos datos de un color. Primero y destacado, el que ordena el ranking. */
+function Usage({ color, order }: { color: ColorUse; order: Order }) {
+  const jobs = formatJobs(color.job_count);
+  const grams = formatGrams(color.total_grams);
+  const [main, other] = order === "jobs" ? [jobs, grams] : [grams, jobs];
+
   return (
-    <span className="text-right text-sm leading-tight tabular-nums">
-      <span className="block font-semibold">{formatJobs(color.job_count)}</span>
-      <span className="block text-texto-suave">
-        {formatGrams(color.total_grams)}
-      </span>
+    <span className="block text-right text-sm leading-tight tabular-nums">
+      <span className="block font-semibold text-acento">{main}</span>
+      <span className="block text-texto-suave">{other}</span>
     </span>
   );
 }
 
 /** Un puesto del podio: la bobina cae encima cuando el escalón ha subido. */
-function PodiumStep({ color, index }: { color: ColorUse; index: number }) {
+function PodiumStep({
+  color,
+  index,
+  order,
+}: {
+  color: ColorUse;
+  index: number;
+  order: Order;
+}) {
   const step = steps[index];
 
   return (
     <li className={`flex w-1/3 min-w-0 flex-col items-center ${step.order}`}>
-      <p className="w-full px-1 pb-3 text-center text-sm leading-tight sm:text-base">
+      <div className="w-full px-1 pb-3 text-center text-sm leading-tight *:text-center sm:text-base">
         <span className="block font-bold break-words">{colorName(color)}</span>
-        <span className="block font-semibold text-acento">
-          {formatJobs(color.job_count)}
-        </span>
-        <span className="block text-sm text-texto-suave tabular-nums">
-          {formatGrams(color.total_grams)}
-        </span>
-      </p>
+        <Usage color={color} order={order} />
+      </div>
       <motion.div
         className="relative z-1 -mb-1 max-sm:[zoom:0.72]"
         initial={{ opacity: 0, y: -50 }}

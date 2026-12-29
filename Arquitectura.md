@@ -42,7 +42,6 @@ printers ──< print_jobs ──< job_usages >── spools
 | `backend/app/main.py` | Arranque del servidor; reúne las rutas |
 | `backend/app/api/` | Rutas de impresoras, bobinas y trabajos, y validación de lo que llega |
 | `backend/app/api/summary.py` | Calcula el resumen (lo que queda y lo gastado), el ranking de colores y qué reponer |
-| `backend/app/connectors/json_file.py` | Lee trabajos de un archivo JSON |
 | `backend/app/connectors/bambu_cloud.py` | Entra en Bambu Lab con el código del correo y descarga el historial |
 | `backend/app/connectors/token_store.py` | Guarda el pase de acceso en Windows |
 | `backend/app/connectors/color_names.py` | Pone nombre al color que envía la impresora |
@@ -56,7 +55,6 @@ printers ──< print_jobs ──< job_usages >── spools
 | `backend/data/` | Tus datos; no se suben a Git |
 | `backend/tests/` | Tests |
 | `.githooks/pre-commit` | Rechaza commits que parezcan llevar credenciales |
-| `ejemplos/trabajos.json` | Archivo de muestra para probar la importación |
 | `backend/requirements.txt` | Dependencias de la aplicación |
 | `backend/requirements-dev.txt` | Lo anterior más las herramientas de desarrollo |
 | `backend/pyproject.toml` | Configuración de pytest y Ruff |
@@ -72,8 +70,9 @@ printers ──< print_jobs ──< job_usages >── spools
 | `frontend/src/styles.ts` | Estilo común de botones, tarjetas y títulos |
 | `frontend/src/components/library.tsx` | Biblioteca: agrupa las bobinas por material y abre la ficha de la elegida |
 | `frontend/src/components/shelf.tsx` | Mueble de un material, con sus baldas y bobinas |
-| `frontend/src/components/color-ranking.tsx` | Ranking de los colores más usados |
+| `frontend/src/components/color-ranking.tsx` | Rankings de los colores más usados y más gastados |
 | `frontend/src/components/connect-dialog.tsx` | Conecta la cuenta de Bambu Lab: correo y código |
+| `frontend/src/components/manual-job-form.tsx` | Añade un trabajo a mano |
 | `frontend/src/components/restock-list.tsx` | Lista de colores que conviene pedir |
 | `frontend/src/components/spool-details.tsx` | Ficha de una bobina, con sus datos y acciones |
 | `frontend/src/color.ts` | Orden de las bobinas por color |
@@ -306,7 +305,7 @@ printers ──< print_jobs ──< job_usages >── spools
 - **Trade-off:** no se puede enlazar directamente a una bobina.
 
 ### 28. Archivo JSON propio, todo o nada
-**Aplicada · 2026-12-29**
+**Sustituida por la 49 · 2026-12-29**
 
 - **Por qué:** un formato sencillo y legible permite probar todo sin la impresora. Si un trabajo del archivo está mal, no se guarda ninguno y se indica qué dato revisar.
 - **Alternativa:** importar los correctos y saltar los demás, con riesgo de no darse cuenta de que falta alguno.
@@ -331,7 +330,7 @@ printers ──< print_jobs ──< job_usages >── spools
 
 - **Por qué:** quien usa la aplicación decide sobre su inventario y puede eliminar bobinas y trabajos. En la base de datos solo se marca la fecha (`deleted_at`): así los trabajos siguen sabiendo qué bobina usaron y las cuentas cuadran.
 - **Bobinas:** lo que quedaba se da de baja con un movimiento.
-- **Trabajos descontados:** se elige si los gramos vuelven a las bobinas. Al importar otra vez su archivo, el trabajo reaparece.
+- **Trabajos descontados:** se elige si los gramos vuelven a las bobinas. El trabajo no vuelve a aparecer al traer el historial.
 - **Alternativa:** borrar las filas de verdad, más simple pero perdiendo el historial y con sumas que dejarían de cuadrar.
 - **Trade-off:** lo eliminado sigue ocupando un poco de espacio, y la aplicación no ofrece aún una papelera para recuperar bobinas.
 
@@ -365,7 +364,8 @@ printers ──< print_jobs ──< job_usages >── spools
 - **Los tamaños dependen del ancho del mueble, no de la ventana** (`@container` en `index.css`).
 - **Pasar el ratón agranda la bobina; hacer clic abre su ficha,** con los datos y las acciones.
 - **Alternativas probadas y descartadas:** una fila que se recorría hacia los lados, porque no se veían todos los colores a la vez; y paneles planos de color, porque no parecían una estantería.
-- **Trade-off:** los muebles ocupan bastante, y los que están juntos tienen la misma altura. Si uno tiene muchas más bobinas, al otro le quedan baldas vacías.
+- **Colocación:** PLA siempre a la izquierda, porque es el más numeroso; los demás, apilados a la derecha.
+- **Trade-off:** los muebles ocupan bastante, y una columna puede quedar más larga que la otra.
 
 ### 36. Bobinas 3D con CSS y tipografía incluida
 **Aplicada · 2026-12-29**
@@ -391,6 +391,7 @@ printers ──< print_jobs ──< job_usages >── spools
 - **Qué cuenta:** los trabajos descontados. Los pendientes y los revertidos no cuentan. Los eliminados sin devolver sus gramos sí, igual que en el resumen.
 - **El ranking agrupa por material y color.** Varias bobinas de PLA Negro son un solo puesto, y un trabajo que gastó dos de ellas cuenta una vez. Incluye las bobinas archivadas y eliminadas.
 - **Orden:** por número de trabajos y, si empatan, por gramos.
+- **Dos rankings:** los más usados, por número de trabajos, y los más gastados, por gramos. No siempre coinciden: un color puede salir en muchas piezas pequeñas.
 - **Alternativa:** ordenar por gramos. Un solo trabajo grande podría poner primero un color que apenas se usa; por eso los gramos se muestran, pero solo desempatan.
 - **Trade-off:** se calcula en cada consulta. Con miles de trabajos sigue siendo poco para SQLite.
 
@@ -459,7 +460,7 @@ printers ──< print_jobs ──< job_usages >── spools
 - **Para qué sirve:** traer todas las impresiones con un botón, aunque se lanzaran desde el móvil con el ordenador apagado.
 - **Cómo:** se descarga el historial entero, por páginas, y se guardan solo los trabajos nuevos y terminados. Llegan sin descontar.
 - **El color:** la nube envía un código como `FFFFFFFF`. Se le pone el nombre en español más parecido, para proponer la bobina que se llame igual ("PLA Blanco").
-- **Los eliminados no vuelven:** la nube siempre envía todo, así que reaparecerían cada vez. Un archivo JSON sí los recupera, porque importarlo es una decisión concreta.
+- **Los eliminados no vuelven:** la nube siempre envía todo, así que reaparecerían cada vez.
 - **Alternativa:** leer la impresora por la red local; no necesita cuenta, pero exige tener el ordenador encendido mientras imprime.
 - **Trade-off:** no es una vía oficial y puede dejar de funcionar. Cada tres meses, más o menos, hay que pedir otro código. Los gramos son los previstos: si una impresión falla, pueden ser más que los gastados y hay que ajustarlos.
 
@@ -487,3 +488,30 @@ printers ──< print_jobs ──< job_usages >── spools
 - **Cómo:** `main.py` rechaza los cambios que el navegador marca como venidos de otra web (`Sec-Fetch-Site`) y las peticiones dirigidas a un nombre que no sea `localhost` o `127.0.0.1`.
 - **Alternativa:** usuario y contraseña para entrar; más protección, pero molesto en una aplicación local de una sola persona.
 - **Trade-off:** no protege de otros programas instalados en el ordenador. Tampoco se puede abrir desde el móvil, porque usaría otra dirección.
+
+### 49. Trabajos a mano en vez de archivos
+**Aplicada · 2026-12-29 · Sustituye a la 28**
+
+- **Para qué sirve:** apuntar una impresión que no está en Bambu Lab o seguir usando la aplicación si esa conexión falla.
+- **Cómo:** se escriben el nombre, la fecha, las bobinas y los gramos. Se descuenta al guardar, porque ya se sabe de qué bobina salió. Después se puede ajustar, revertir o eliminar como cualquier otro.
+- **Por qué se quitó el archivo JSON:** servía para probar la aplicación antes de conectarla. Con el historial real, solo añadía un botón y código.
+- **Alternativa:** mantener los archivos, útiles para cargar muchos trabajos de golpe.
+- **Trade-off:** si la conexión con Bambu Lab falla, hay que apuntar los trabajos de uno en uno.
+
+### 50. Dinero gastado
+**Aplicada · 2026-12-29**
+
+- **Para qué sirve:** saber cuánto ha costado lo impreso, en Estadísticas y sin destacar.
+- **Cómo:** cuesta lo gastado, no la bobina entera: 100 g de una bobina de 1000 g y 20 € son 2 €. Los trabajos sin bobina, como los ya contados, usan el precio medio por gramo de las bobinas que hay.
+- **Lo pagado por las bobinas** aparece aparte: es la suma de sus precios, archivadas incluidas y eliminadas no.
+- **Alternativa:** enseñar solo lo pagado; más simple, pero cuenta filamento sin usar.
+- **Trade-off:** es una estimación si hay muchos trabajos sin bobina o bobinas sin precio.
+
+### 51. Duración de los trabajos
+**Aplicada · 2026-12-29**
+
+- **Para qué sirve:** ver cuánto tardó cada impresión y, si falló, cuánto llevaba.
+- **Cómo:** se guarda la hora de inicio y la duración se calcula restando. Al traer el historial, los trabajos antiguos se completan sin tocar sus gramos ni su estado.
+- **Total en Estadísticas:** suma todos los trabajos de la lista, también los fallidos y los que están sin descontar.
+- **Alternativa:** guardar los minutos ya calculados; ahorra una resta, pero se pierde la hora de inicio.
+- **Trade-off:** incluye las pausas. Los trabajos añadidos a mano no la tienen.

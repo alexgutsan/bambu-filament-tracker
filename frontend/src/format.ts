@@ -30,3 +30,12 @@ export const formatDay = (value: string) =>
   day.format(new Date(`${value}T00:00`));
 export const formatDayAndTime = (value: string) =>
   dayAndTime.format(new Date(value));
+/** Convierte minutos en texto: 135 pasa a "2 h 15 min". */
+export function formatDuration(minutes: number): string {
+  if (minutes < 1) return "menos de 1 min";
+  const hours = Math.floor(minutes / 60);
+  const rest = minutes % 60;
+  return [hours > 0 && `${hours} h`, rest > 0 && `${rest} min`]
+    .filter(Boolean)
+    .join(" ");
+}

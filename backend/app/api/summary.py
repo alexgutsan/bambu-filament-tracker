@@ -1,10 +1,11 @@
 """Rutas del resumen: lo que queda, el gasto, el ranking y qué reponer."""
 
-from decimal import Decimal
+from decimal import ROUND_HALF_UP, Decimal
 
 from fastapi import APIRouter
 from pydantic import BaseModel
 from sqlalchemy import ColumnElement, and_, func, or_, select
+from sqlalchemy.orm import Session
 
 from app.api.dependencies import SessionDep
 from app.db import ledger
@@ -25,6 +26,10 @@ class Summary(BaseModel):
     initial_grams: Decimal  # Lo que tenían esas bobinas al empezar.
     job_count: int
     total_grams: Decimal
+    # Lo que costó el filamento gastado; None si ninguna bobina tiene precio.
+    money_spent: Decimal | None
+    spools_price: Decimal | None  # Lo pagado por las bobinas, gastadas o no.
+    print_minutes: int  # Tiempo de todas las impresiones, también las fallidas.
 
 
 class ColorUse(BaseModel):
@@ -63,6 +68,35 @@ def spent() -> ColumnElement[bool]:
     )
 
 
+def money_spent(session: Session, total_grams: Decimal) -> Decimal | None:
+    """Calcula lo que costó el filamento gastado, no lo que costaron las bobinas.
+
+    Si se sabe de qué bobina salió, se usa su precio por gramo. Para el resto,
+    como los trabajos ya contados, el precio medio de las bobinas que tienes.
+    """
+    taken = ledger.grams_by_job_and_spool()
+    rows = session.execute(
+        select(Spool, taken.c.delta_grams)
+        .join(taken, taken.c.spool_id == Spool.id)
+        .where(Spool.price.is_not(None))
+    )
+    money = known_grams = Decimal(0)
+    for spool, delta in rows:
+        money += -delta * spool.price / spool.initial_grams
+        known_grams -= delta
+
+    price, grams = session.execute(
+        select(func.sum(Spool.price), func.sum(Spool.initial_grams)).where(
+            Spool.price.is_not(None), Spool.deleted_at.is_(None)
+        )
+    ).one()
+    if price is not None:
+        money += (total_grams - known_grams) * price / grams
+    elif known_grams == 0:
+        return None
+    return money.quantize(Decimal("0.01"), ROUND_HALF_UP)
+
+
 @router.get("")
 def get_summary(session: SessionDep) -> Summary:
     spool_count, remaining, initial = session.execute(
@@ -78,13 +112,26 @@ def get_summary(session: SessionDep) -> Summary:
         select(func.sum(JobUsage.grams)).join(PrintJob).where(spent())
     )
 
+    # Las archivadas también se compraron. Las eliminadas no cuentan: suelen ser
+    # errores o pruebas.
+    spools_price = session.scalar(
+        select(func.sum(Spool.price)).where(Spool.deleted_at.is_(None))
+    )
+    # No importa si se han descontado: el tiempo de impresión es el mismo.
+    jobs = session.scalars(select(PrintJob).where(PrintJob.deleted_at.is_(None)))
+    print_minutes = sum(job.duration_minutes or 0 for job in jobs)
+
     # Sin filas, SUM devuelve None: lo tratamos como 0.
+    total = total or Decimal(0)
     return Summary(
         spool_count=spool_count,
         remaining_grams=remaining or Decimal(0),
         initial_grams=initial or Decimal(0),
         job_count=job_count,
-        total_grams=total or Decimal(0),
+        total_grams=total,
+        money_spent=money_spent(session, total),
+        spools_price=spools_price,
+        print_minutes=print_minutes,
     )
 
 

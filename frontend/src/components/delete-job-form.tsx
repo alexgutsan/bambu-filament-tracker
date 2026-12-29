@@ -23,7 +23,7 @@ export function DeleteJobForm({ job, onClose, onSaved }: DeleteJobFormProps) {
     >
       <p>
         El trabajo desaparecerá de la lista y no volverá al traer los de Bambu
-        Lab. Si vino de un archivo, puedes importarlo de nuevo.
+        Lab.
       </p>
       {job.stock_status === "applied" && (
         <label className="flex items-start gap-3">

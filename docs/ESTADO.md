@@ -14,8 +14,8 @@ Punto de partida para continuar. Última actualización: 2026-12-29.
 | Base de datos, movimientos de stock y sus reglas | Hecho |
 | Impresora: guardar nombre y modelo | Hecho |
 | Bobinas: crear, editar, corregir gramos, archivar, eliminar y ver su historial | Hecho |
-| Trabajos: traer de Bambu Lab o de un archivo, descontar, marcar como ya contados, ajustar, revertir y eliminar | Hecho |
-| Estadísticas: lo que queda, lo gastado, qué reponer y ranking de colores | Hecho |
+| Trabajos: traer de Bambu Lab, añadir a mano, descontar, marcar como ya contados, ajustar, revertir y eliminar | Hecho |
+| Estadísticas: lo que queda, lo gastado en gramos y en dinero, lo pagado por las bobinas, las horas de impresión, qué reponer y rankings de colores | Hecho |
 | Bobinas repetidas agrupadas por color, con aviso cuando queda poco | Hecho |
 | Interfaz en tres vistas, con un mueble por material | Hecho |
 | Conexión con la nube de Bambu Lab | Hecho y probado con la cuenta real |
@@ -33,6 +33,7 @@ Está descrito más abajo. Antes, conviene dejar el inventario al día:
 
 Cosas que se sabe de esos datos:
 - Los gramos son los previstos e incluyen la purga. En una impresión fallida pueden ser más que los gastados.
+- La duración es el tiempo entre el inicio y el final, con las pausas incluidas. Falta confirmar con trabajos reales que coincide, sobre todo en los fallidos.
 - El pase de acceso dura unos tres meses. Después la aplicación vuelve a pedir el código.
 - Se traen los trabajos de todas las impresoras de la cuenta. Con más de una, habría que separarlos.
 - La red local se descartó: el ordenador suele estar apagado y la impresora no tiene memoria USB.
@@ -52,13 +53,12 @@ FastAPI servirá la interfaz ya compilada y PyInstaller lo reunirá todo en un p
 - **Vistas y piezas visuales:** `frontend/src/components/`
 - **Colores y medidas de los muebles:** `frontend/src/index.css`
 - **Tus datos:** `backend/data/bambu-tracker.db`. No está en Git: haz una copia de vez en cuando.
-- **Datos de prueba:** `ejemplos/trabajos.json`
 
 ## Decisiones de diseño que mantener
-- Muebles de madera, uno por material, con 4 o 5 bobinas por balda.
+- Muebles de madera, uno por material, con 4 o 5 bobinas por balda. PLA a la izquierda y los demás a la derecha.
 - Tonos neutros en beige: el color lo ponen los filamentos.
 - Animaciones, pero sin grandes zonas del color de la bobina ni listas que se recorran hacia los lados.
 
 ## Limitaciones conocidas
-- Los muebles de una misma fila tienen la misma altura. Si uno tiene muchas más bobinas, el otro muestra baldas vacías.
+- El dinero gastado es aproximado: los trabajos sin bobina usan el precio medio de las que hay.
 - La interfaz no tiene tests automáticos: se comprobó con un recorrido en Chrome. Las reglas de stock sí tienen tests en Python.

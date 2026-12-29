@@ -1,6 +1,13 @@
 import { motion } from "motion/react";
 import type { Summary } from "../api";
-import { formatGrams, formatJobs, formatShare, formatSpools } from "../format";
+import {
+  formatDuration,
+  formatGrams,
+  formatJobs,
+  formatPrice,
+  formatShare,
+  formatSpools,
+} from "../format";
 import { AnimatedGrams } from "./animated-grams";
 
 /** Resumen: cuánto filamento queda y cuánto se ha gastado. */
@@ -22,19 +29,36 @@ export function SummaryPanel({ summary }: { summary: Summary }) {
           en {formatSpools(summary.spool_count)}
         </p>
       </div>
-      <p className="border-t border-white/15 pt-5">
+      <div className="grid gap-3 border-t border-white/15 pt-5">
+        {summary.print_minutes > 0 && (
+          <p>
+            Has impreso durante{" "}
+            <strong className="whitespace-nowrap">
+              {formatDuration(summary.print_minutes)}
+            </strong>
+            .
+          </p>
+        )}
         {summary.job_count === 0 ? (
-          "Todavía no has gastado nada."
+          <p>Todavía no has gastado nada.</p>
         ) : (
-          <>
+          <p>
             Has gastado{" "}
             <strong className="whitespace-nowrap">
               {formatGrams(summary.total_grams)}
             </strong>{" "}
             en {formatJobs(summary.job_count)}.
-          </>
+          </p>
         )}
-      </p>
+        <div className="text-sm opacity-75">
+          {summary.job_count > 0 && summary.money_spent !== null && (
+            <p>Unos {formatPrice(summary.money_spent)} de filamento gastado</p>
+          )}
+          {summary.spools_price !== null && (
+            <p>{formatPrice(summary.spools_price)} en bobinas compradas</p>
+          )}
+        </div>
+      </div>
     </section>
   );
 }

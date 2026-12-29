@@ -9,7 +9,7 @@ import {
   type Spool,
   type Summary,
 } from "./api";
-import { ColorRanking } from "./components/color-ranking";
+import { ColorRankings } from "./components/color-ranking";
 import { JobsSection } from "./components/jobs-section";
 import { Library } from "./components/library";
 import { Navigation } from "./components/navigation";
@@ -138,7 +138,7 @@ export function App() {
                 <SummaryPanel summary={data.summary} />
                 <RestockList colors={data.restock} />
               </div>
-              <ColorRanking colors={data.colors} />
+              <ColorRankings colors={data.colors} />
             </>
           )}
           {view === "trabajos" && (

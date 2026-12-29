@@ -1,20 +1,18 @@
-"""Rutas de los trabajos: importar, descontar, omitir, ajustar y revertir."""
+"""Rutas de los trabajos: importar, añadir, descontar, omitir, ajustar y revertir."""
 
 from datetime import datetime
 from decimal import Decimal
 from typing import Annotated
 
 from fastapi import APIRouter
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import AwareDatetime, BaseModel, ConfigDict, Field
 from sqlalchemy import func, select
-from sqlalchemy.orm import Session, selectinload
+from sqlalchemy.orm import selectinload
 
 from app.api.dependencies import Grams, SessionDep, Text
 from app.connectors import bambu_cloud
-from app.connectors.json_file import ImportedJob, read_jobs
 from app.db import ledger
 from app.db.models import LedgerEntry, PrintJob, PrintResult, Spool, StockStatus
-from app.domain.consumption import Consumption
 
 router = APIRouter(prefix="/api", tags=["Trabajos"])
 
@@ -41,6 +39,7 @@ class JobRead(BaseModel):
     id: int
     name: str
     finished_at: datetime
+    duration_minutes: int | None
     result: PrintResult
     stock_status: StockStatus
     total_grams: Decimal
@@ -48,19 +47,25 @@ class JobRead(BaseModel):
     taken: list[TakenRead]
 
 
-class ImportRequest(BaseModel):
-    # El texto del archivo, de unos 5 MB como máximo.
-    content: Annotated[str, Field(max_length=5_000_000)]
-
-
 class ImportResult(BaseModel):
     created: int
     already_imported: int
-
-
-class CloudImportResult(ImportResult):
     # Los que Bambu Lab cuenta pero no se han traído: en curso o incompletos.
     left_out: int
+
+
+class ManualUsage(BaseModel):
+    spool_id: int
+    grams: Annotated[Grams, Field(gt=0)]
+
+
+class ManualJob(BaseModel):
+    """Un trabajo escrito a mano, con las bobinas que gastó."""
+
+    name: Text
+    # AwareDatetime exige la zona horaria: sin ella, la hora sería ambigua.
+    finished_at: AwareDatetime
+    usages: Annotated[list[ManualUsage], Field(min_length=1, max_length=20)]
 
 
 class ApplyRequest(BaseModel):
@@ -113,6 +118,7 @@ def list_jobs(session: SessionDep):
             id=job.id,
             name=job.name,
             finished_at=job.finished_at,
+            duration_minutes=job.duration_minutes,
             result=job.result,
             stock_status=job.stock_status,
             total_grams=sum(usage.grams for usage in job.usages),
@@ -123,32 +129,11 @@ def list_jobs(session: SessionDep):
     ]
 
 
-@router.post("/printers/{printer_id}/import", response_model=ImportResult)
-def import_jobs(printer_id: int, data: ImportRequest, session: SessionDep):
-    """Guarda los trabajos nuevos de un archivo. No descuenta nada todavía.
-
-    Si un trabajo del archivo está mal, no se guarda ninguno.
-    """
-    return save_jobs(session, printer_id, read_jobs(data.content), recover_deleted=True)
-
-
-@router.post("/printers/{printer_id}/import-cloud", response_model=CloudImportResult)
-def import_cloud_jobs(printer_id: int, session: SessionDep):
-    """Guarda los trabajos nuevos del historial de Bambu Lab. No descuenta nada.
-
-    No recupera los eliminados: la nube siempre envía el historial entero y
-    volverían a aparecer cada vez.
-    """
+@router.post("/printers/{printer_id}/import")
+def import_jobs(printer_id: int, session: SessionDep) -> ImportResult:
+    """Guarda los trabajos nuevos del historial de Bambu Lab. No descuenta nada."""
     # La descarga va antes de usar la base de datos, para no bloquearla mientras.
     jobs, left_out = bambu_cloud.download_jobs()
-    result = save_jobs(session, printer_id, jobs, recover_deleted=False)
-    return CloudImportResult(**result.model_dump(), left_out=left_out)
-
-
-def save_jobs(
-    session: Session, printer_id: int, jobs: list[ImportedJob], recover_deleted: bool
-) -> ImportResult:
-    """Guarda los trabajos que no estaban y cuenta cuántos son nuevos."""
     created = 0
     for job in jobs:
         _, is_new = ledger.register_job(
@@ -156,18 +141,30 @@ def save_jobs(
             printer_id=printer_id,
             external_job_id=job.id,
             name=job.name,
+            started_at=job.started_at,
             finished_at=job.finished_at,
             result=job.result,
-            consumptions=[
-                Consumption(f.name, f.grams, f.color_hex) for f in job.filaments
-            ],
-            recover_deleted=recover_deleted,
+            consumptions=job.consumptions,
         )
         created += is_new  # True cuenta como 1 y False como 0.
-    return ImportResult(created=created, already_imported=len(jobs) - created)
+    return ImportResult(
+        created=created, already_imported=len(jobs) - created, left_out=left_out
+    )
 
 
 # 204 significa «hecho, sin nada que devolver»: la interfaz vuelve a pedir la lista.
+@router.post("/printers/{printer_id}/jobs", status_code=204)
+def add_manual_job(printer_id: int, data: ManualJob, session: SessionDep) -> None:
+    """Añade un trabajo escrito a mano y lo descuenta de sus bobinas."""
+    ledger.add_manual_job(
+        session,
+        printer_id=printer_id,
+        name=data.name,
+        finished_at=data.finished_at,
+        grams_by_spool=[(usage.spool_id, usage.grams) for usage in data.usages],
+    )
+
+
 @router.post("/jobs/{job_id}/apply", status_code=204)
 def apply_job(job_id: int, data: ApplyRequest, session: SessionDep) -> None:
     ledger.apply_job(session, job_id, data.spools_by_usage)

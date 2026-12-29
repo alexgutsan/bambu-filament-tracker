@@ -79,7 +79,7 @@ def connected(client, cloud):
 
 
 def fetch(client):
-    return client.post("/api/printers/1/import-cloud")
+    return client.post("/api/printers/1/import")
 
 
 def is_connected(client) -> bool:
@@ -154,6 +154,44 @@ def test_avisa_de_los_que_no_se_pueden_traer(connected, cloud):
     )
     # Sin detalle de filamentos se conserva el total.
     assert (failed["name"], failed["total_grams"]) == ("Sin nombre", "4.02")
+
+
+def durations(client) -> dict[str, int | None]:
+    jobs = client.get("/api/jobs").json()
+    return {job["name"]: job["duration_minutes"] for job in jobs}
+
+
+def test_cuanto_tardo_cada_trabajo(connected, cloud):
+    cloud.tasks = [
+        task(1),
+        task(2, status=3, startTime="2026-12-20T11:15:00Z"),
+        task(3, startTime=None),
+        task(4, startTime="2026-12-20T13:00:00Z"),  # Imposible: después del final
+    ]
+    fetch(connected)
+
+    assert durations(connected) == {
+        "Pieza 1": 120,
+        "Pieza 2": 45,
+        "Pieza 3": None,
+        "Pieza 4": None,
+    }
+    # El total suma también los fallidos y los que están sin descontar.
+    assert connected.get("/api/summary").json()["print_minutes"] == 165
+
+
+def test_completa_la_duracion_de_los_trabajos_que_ya_estaban(connected, cloud):
+    cloud.tasks = [task(1, startTime=None)]
+    fetch(connected)
+    connected.post("/api/printers/1/skip-pending")
+    assert durations(connected) == {"Pieza 1": None}
+
+    cloud.tasks = [task(1)]
+    assert fetch(connected).json()["created"] == 0
+
+    assert durations(connected) == {"Pieza 1": 120}
+    # Lo demás no cambia.
+    assert connected.get("/api/jobs").json()[0]["stock_status"] == "skipped"
 
 
 def test_un_trabajo_eliminado_no_vuelve_de_la_nube(connected):

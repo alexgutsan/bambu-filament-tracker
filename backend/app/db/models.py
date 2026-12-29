@@ -128,6 +128,8 @@ class PrintJob(Base):
     printer_id: Mapped[int] = mapped_column(ForeignKey("printers.id"))
     external_job_id: Mapped[str]
     name: Mapped[str]
+    # Vacía en los trabajos a mano y en los traídos antes de guardar este dato.
+    started_at: Mapped[datetime | None] = mapped_column(UtcDateTime)
     finished_at: Mapped[datetime] = mapped_column(UtcDateTime)
     result: Mapped[PrintResult] = mapped_column(text_enum(PrintResult))
     stock_status: Mapped[StockStatus] = mapped_column(
@@ -136,6 +138,13 @@ class PrintJob(Base):
     # Con fecha, el trabajo está eliminado, igual que en las bobinas.
     deleted_at: Mapped[datetime | None] = mapped_column(UtcDateTime)
     created_at: Mapped[datetime] = mapped_column(UtcDateTime, default=now)
+
+    @property
+    def duration_minutes(self) -> int | None:
+        """Lo que tardó, o cuánto llevaba al fallar. None si no se sabe."""
+        if self.started_at is None or self.started_at > self.finished_at:
+            return None
+        return round((self.finished_at - self.started_at).total_seconds() / 60)
 
     usages: Mapped[list["JobUsage"]] = relationship(
         back_populates="job",
