@@ -1,0 +1,8 @@
+# Aplicación
+fastapi==0.170.2
+uvicorn==0.58.0
+
+# Desarrollo: tests, lint y formato
+httpx2==2.18.4
+pytest==9.2.0
+ruff==0.17.8

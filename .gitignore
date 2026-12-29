@@ -1,11 +1,14 @@
 # Dependencias y build
 node_modules/
-.next/
-out/
 dist/
 coverage/
 *.tsbuildinfo
-next-env.d.ts
+
+# Python
+.venv/
+__pycache__/
+.pytest_cache/
+.ruff_cache/
 
 # Entorno y secretos
 .env

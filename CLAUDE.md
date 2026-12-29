@@ -5,19 +5,33 @@ MVP para monitorizar filamentos de una Bambu Lab P2S (modelo preparado para mult
 
 La especificación completa está en `docs/SPEC.md`: consúltala antes de planificar una funcionalidad.
 
-Next.js genera `AGENTS.md`: antes de usar una API de Next.js, consulta la guía de la versión instalada, como indica ese archivo.
-
-## Stack objetivo
-- Next.js (App Router) + TypeScript + Tailwind CSS + Motion (antes Framer Motion)
-- SQLite + Drizzle ORM
-- Vitest (unitarios e integración), ESLint, Prettier
+## Stack
+- `backend/`: Python 3.13 + FastAPI; SQLite + SQLAlchemy + Alembic (desde el paso 2)
+- `frontend/`: React + Vite + TypeScript + Tailwind CSS + Motion
+- Calidad: pytest y Ruff en Python; oxlint, Prettier y `tsc` en la interfaz
+- Las reglas de negocio van solo en Python: la interfaz muestra datos y envía formularios
 
 ## Comandos
-```bash
-npm run dev           # arrancar en http://localhost:3000
+Hay dos programas: cada uno se arranca en su propia terminal.
+
+```powershell
+# Terminal 1, desde backend/ (http://127.0.0.1:8000, documentación en /docs)
+.venv\Scripts\python -m uvicorn app.main:app --reload
+
+# Terminal 2, desde frontend/ (http://localhost:3000)
+npm run dev
+```
+
+```powershell
+# Desde backend/
+.venv\Scripts\python -m pytest          # tests
+.venv\Scripts\python -m ruff check .    # detectar errores
+.venv\Scripts\python -m ruff format .   # dar formato
+
+# Desde frontend/
 npm run lint          # detectar errores
 npm run typecheck     # comprobar tipos
-npm run format        # dar formato al código
+npm run format        # dar formato
 npm run build         # compilar para producción
 ```
 
@@ -35,6 +49,7 @@ npm run build         # compilar para producción
 
 ## Forma de trabajar conmigo
 - Es mi primer proyecto con Claude Code: explica qué se va a hacer, por qué y qué archivos se tocan.
+- Me manejo con Python y quiero entender el código. TypeScript y React requieren más explicación.
 - Avanza por pasos y espera mi OK antes de pasar al siguiente o de tomar una decisión técnica.
 - Código simple y directo, sin capas innecesarias.
 - Comentarios claros en español que expliquen qué hace cada bloque y por qué.

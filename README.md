@@ -2,15 +2,40 @@
 
 Monitor de inventario y consumo de filamento para impresoras Bambu Lab (MVP centrado en P2S, preparado para multi-impresora).
 
-## Empezar
-Requiere Node.js 22.13 o superior.
+## Instalación
+Requiere Python 3.13 y Node.js 22.12 o superior. Solo hace falta la primera vez:
 
-```bash
-npm install           # solo la primera vez
-npm run dev           # arrancar en http://localhost:3000
+```powershell
+cd backend
+py -3.13 -m venv .venv
+.venv\Scripts\python -m pip install -r requirements.txt
+
+cd ..\frontend
+npm install
+```
+
+## Arrancar
+Hay dos programas: cada uno se arranca en su propia terminal.
+
+```powershell
+# Terminal 1, desde backend/ (http://127.0.0.1:8000, documentación en /docs)
+.venv\Scripts\python -m uvicorn app.main:app --reload
+
+# Terminal 2, desde frontend/ (http://localhost:3000)
+npm run dev
+```
+
+## Comprobar el código
+```powershell
+# Desde backend/
+.venv\Scripts\python -m pytest          # tests
+.venv\Scripts\python -m ruff check .    # detectar errores
+.venv\Scripts\python -m ruff format .   # dar formato
+
+# Desde frontend/
 npm run lint          # detectar errores
 npm run typecheck     # comprobar tipos
-npm run format        # dar formato al código
+npm run format        # dar formato
 npm run build         # compilar para producción
 ```
 

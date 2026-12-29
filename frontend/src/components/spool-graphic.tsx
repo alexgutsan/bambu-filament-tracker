@@ -1,7 +1,3 @@
-// "use client" indica que este componente también se ejecuta en el navegador.
-// Lo necesitamos porque las animaciones ocurren allí.
-"use client";
-
 import { MotionConfig, motion } from "motion/react";
 
 // Radios del dibujo, en unidades del SVG (el lienzo mide 200 x 200).

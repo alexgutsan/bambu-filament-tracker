@@ -1,0 +1,14 @@
+# Configuración de las herramientas de Python.
+# Las dependencias están en requirements.txt.
+
+[tool.pytest.ini_options]
+pythonpath = ["."]       # Permite escribir "from app..." en los tests
+testpaths = ["tests"]
+
+[tool.ruff]
+target-version = "py313"
+
+[tool.ruff.lint]
+# E/F: errores básicos · I: orden de imports · B: fallos habituales
+# UP: sintaxis moderna de Python
+select = ["E", "F", "I", "B", "UP"]

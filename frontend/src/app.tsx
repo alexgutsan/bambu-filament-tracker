@@ -1,4 +1,5 @@
-import { SpoolGraphic } from "@/components/spool-graphic";
+import { ServerStatus } from "./components/server-status";
+import { SpoolGraphic } from "./components/spool-graphic";
 
 // Secciones que construiremos en los próximos pasos del plan.
 const sections = [
@@ -16,7 +17,8 @@ const sections = [
   },
 ];
 
-export default function HomePage() {
+/** Página de inicio. */
+export function App() {
   return (
     <main className="mx-auto max-w-5xl px-6 py-12 sm:py-20">
       {/* Presentación: texto a la izquierda y bobina animada a la derecha. */}
@@ -28,6 +30,7 @@ export default function HomePage() {
           <p className="mt-4 max-w-md text-lg text-texto-suave">
             Controla cuánto filamento te queda y en qué se gasta cada gramo.
           </p>
+          <ServerStatus />
         </div>
         <SpoolGraphic color="var(--acento)" level={0.7} />
       </section>
