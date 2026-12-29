@@ -95,30 +95,9 @@ def rank_colors(session: SessionDep) -> list[ColorUse]:
     Cuenta también las bobinas archivadas y eliminadas: aunque ya no estén,
     dicen qué colores se usan más.
     """
-    ranking: dict[str, ColorUse] = {}
-    jobs: dict[str, set[int]] = {}
-
-    def add(key: str, material: str, name: str, hex_: str, job_id: int, grams: Decimal):
-        color = ranking.setdefault(
-            key,
-            ColorUse(
-                color_key=key,
-                material=material,
-                color_name=name,
-                color_hex=hex_,
-                job_count=0,
-                total_grams=Decimal(0),
-            ),
-        )
-        # El último añadido da el nombre y el tono que se muestran.
-        color.material, color.color_name, color.color_hex = material, name, hex_
-        color.total_grams += grams
-        # Un conjunto no repite: si un trabajo gastó dos bobinas del mismo color,
-        # cuenta una sola vez.
-        jobs.setdefault(key, set()).add(job_id)
-        color.job_count = len(jobs[key])
-
-    # Trabajos ya contados: no tienen bobina, solo el nombre del filamento.
+    # Cada uso es (material, color, tono, trabajo, gramos). Primero, los trabajos
+    # ya contados: no tienen bobina, solo el nombre del filamento.
+    uses = []
     skipped = session.scalars(
         select(JobUsage)
         .join(PrintJob)
@@ -128,31 +107,40 @@ def rank_colors(session: SessionDep) -> list[ColorUse]:
     for usage in skipped:
         # «PLA Azul claro» se separa en «PLA» y «Azul claro».
         material, _, name = usage.filament.partition(" ")
-        hex_ = usage.color_hex or UNKNOWN_COLOR
-        key = usage.filament.casefold()
-        add(key, material, name, hex_, usage.job_id, usage.grams)
+        color_hex = usage.color_hex or UNKNOWN_COLOR
+        uses.append((material, name, color_hex, usage.job_id, usage.grams))
 
-    # Trabajos descontados: van después porque los datos de la bobina, escritos
-    # por el usuario, son mejores que los de la impresora.
-    uses = ledger.grams_by_job_and_spool()
+    taken = ledger.grams_by_job_and_spool()
     rows = session.execute(
-        select(Spool, uses.c.job_id, uses.c.delta_grams)
-        .join(uses, uses.c.spool_id == Spool.id)
+        select(Spool, taken.c.job_id, taken.c.delta_grams)
+        .join(taken, taken.c.spool_id == Spool.id)
         .order_by(Spool.id)
     )
     for spool, job_id, delta in rows:
-        add(
-            spool.color_key,
-            spool.material,
-            spool.color_name,
-            spool.color_hex,
-            job_id,
-            -delta,
-        )
+        uses.append((spool.material, spool.color_name, spool.color_hex, job_id, -delta))
 
-    return sorted(
-        ranking.values(), key=lambda c: (c.job_count, c.total_grams), reverse=True
-    )
+    groups: dict[str, list[tuple]] = {}
+    for use in uses:
+        material, name, *_ = use
+        groups.setdefault(f"{material} {name}".casefold(), []).append(use)
+
+    ranking = []
+    for key, group in groups.items():
+        # El último da el nombre y el tono: si hay bobina, son los del usuario.
+        material, name, color_hex, *_ = group[-1]
+        ranking.append(
+            ColorUse(
+                color_key=key,
+                material=material,
+                color_name=name,
+                color_hex=color_hex,
+                # Un conjunto no repite: si un trabajo gastó dos bobinas del
+                # mismo color, cuenta una sola vez.
+                job_count=len({job_id for *_, job_id, _ in group}),
+                total_grams=sum(grams for *_, grams in group),
+            )
+        )
+    return sorted(ranking, key=lambda c: (c.job_count, c.total_grams), reverse=True)
 
 
 @router.get("/restock")

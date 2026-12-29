@@ -18,7 +18,7 @@ echo.
 
 rem Python: /b lo arranca en esta misma ventana, sin esperar a que termine.
 curl -sf -o nul http://127.0.0.1:8000/api/health && goto web
-start "" /b /d backend backend\.venv\Scripts\python.exe -m uvicorn app.main:app --reload
+start "" /b /d backend backend\.venv\Scripts\python.exe -m uvicorn app.main:app
 
 rem Espera a que Python responda, 30 intentos como maximo.
 for /l %%i in (1,1,30) do (

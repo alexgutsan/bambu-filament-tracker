@@ -478,3 +478,12 @@ printers ──< print_jobs ──< job_usages >── spools
 - **Por qué:** para cambiar una regla de una tabla, SQLite obliga a crearla otra vez. Con las relaciones vigiladas a cada paso, borrar la antigua daría error.
 - **Cómo:** `upgrade_database` usa una conexión propia sin esa vigilancia, y comprueba todas las relaciones antes de guardar. Si algo falla, no cambia nada.
 - **Trade-off:** al recrear una tabla, Alembic pierde sus reglas `CHECK` y hay que repetirlas en la migración. Un test comprueba que siguen ahí.
+
+### 48. Solo la propia interfaz puede dar órdenes
+**Aplicada · 2026-12-29**
+
+- **Para qué sirve:** que otra página abierta en el navegador no pueda cambiar ni leer tus datos mientras la aplicación está en marcha.
+- **Por qué hacía falta:** el servidor solo escucha en este ordenador, pero el navegador también está en él y puede enviarle peticiones de cualquier web.
+- **Cómo:** `main.py` rechaza los cambios que el navegador marca como venidos de otra web (`Sec-Fetch-Site`) y las peticiones dirigidas a un nombre que no sea `localhost` o `127.0.0.1`.
+- **Alternativa:** usuario y contraseña para entrar; más protección, pero molesto en una aplicación local de una sola persona.
+- **Trade-off:** no protege de otros programas instalados en el ordenador. Tampoco se puede abrir desde el móvil, porque usaría otra dirección.

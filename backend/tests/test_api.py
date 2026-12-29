@@ -34,7 +34,6 @@ def test_configurar_y_editar_la_impresora(client):
             "id": printer_id,
             "name": "Salón",
             "model": "P2S",
-            "connection_mode": "manual",
         }
     ]
 
@@ -146,3 +145,23 @@ def test_eliminar_una_bobina(client, spool):
     assert client.get("/api/spools").json() == []
     assert client.put(url, json=SPOOL).status_code == 404
     assert client.delete(url).status_code == 404
+
+
+# --- Protección frente a otras webs ---
+
+
+def test_otra_web_no_puede_dar_ordenes(client):
+    client.post("/api/printers", json={"name": "Mi P2S", "model": "P2S"})
+    order = "/api/printers/1/skip-pending"
+
+    refused = client.post(order, headers={"Sec-Fetch-Site": "cross-site"})
+    assert refused.status_code == 403
+    # Nuestra interfaz sí puede.
+    accepted = client.post(order, headers={"Sec-Fetch-Site": "same-origin"})
+    assert accepted.status_code == 204
+
+
+def test_solo_responde_a_las_direcciones_de_este_ordenador(client):
+    response = client.get("/api/spools", headers={"Host": "otra.example"})
+
+    assert response.status_code == 400

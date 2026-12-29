@@ -5,7 +5,7 @@ Aplicación web local para monitorizar el consumo de filamento en una impresora 
 
 ## 2. Alcance del MVP (v1)
 - **Impresoras:**
-  - Configurar una impresora (ej. `P2S`, nombre, modo de conexión, estado).
+  - Configurar una impresora (ej. `P2S`, nombre y modelo).
   - Dejar `printer_id` en todas las tablas relevantes para soportar multi-impresora en v2 sin rehacer la base de datos.
 - **Inventario de bobinas (stock):**
   - Alta, edición, consulta, archivado y eliminación de bobinas.

@@ -1,6 +1,6 @@
 import { motion } from "motion/react";
 import type { Summary } from "../api";
-import { formatGrams, formatJobs, formatShare } from "../format";
+import { formatGrams, formatJobs, formatShare, formatSpools } from "../format";
 import { AnimatedGrams } from "./animated-grams";
 
 /** Resumen: cuánto filamento queda y cuánto se ha gastado. */
@@ -19,9 +19,7 @@ export function SummaryPanel({ summary }: { summary: Summary }) {
           <AnimatedGrams value={summary.remaining_grams} />
         </p>
         <p className="mt-1 text-sm opacity-85">
-          {summary.spool_count === 1
-            ? "en 1 bobina"
-            : `en ${summary.spool_count} bobinas`}
+          en {formatSpools(summary.spool_count)}
         </p>
       </div>
       <p className="border-t border-white/15 pt-5">

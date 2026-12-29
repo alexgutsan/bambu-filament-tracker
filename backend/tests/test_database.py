@@ -75,7 +75,7 @@ def test_la_aplicacion_crea_su_base_de_datos_al_arrancar(tmp_path, monkeypatch):
     monkeypatch.setenv("BAMBU_TRACKER_DB", str(path))
 
     # Con «with», TestClient ejecuta también el arranque y el cierre.
-    with TestClient(app) as client:
+    with TestClient(app, base_url="http://localhost") as client:
         assert client.get("/api/health").status_code == 200
 
     engine = create_db_engine(path)

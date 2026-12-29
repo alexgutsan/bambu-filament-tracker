@@ -18,18 +18,18 @@ Punto de partida para continuar. Última actualización: 2026-12-29.
 | Estadísticas: lo que queda, lo gastado, qué reponer y ranking de colores | Hecho |
 | Bobinas repetidas agrupadas por color, con aviso cuando queda poco | Hecho |
 | Interfaz en tres vistas, con un mueble por material | Hecho |
-| Conexión con la nube de Bambu Lab | Hecho, **falta probarla con la cuenta real** |
+| Conexión con la nube de Bambu Lab | Hecho y probado con la cuenta real |
 | Un único programa de Windows | **Pendiente**, después del MVP |
 
 Se cumplen los criterios de aceptación de `docs/SPEC.md`.
 
-## Siguiente paso: traer el historial real
-1. En Trabajos, pulsa "Traer de Bambu Lab", escribe tu correo y el código que recibas.
-2. Comprueba que aparecen todos los trabajos, también los fallidos, y que los gramos encajan.
-3. Apunta en cada bobina lo que le queda hoy, con "Corregir gramos".
-4. Pulsa "Marcar todos como ya contados". Desde entonces, solo hay que descontar los trabajos nuevos.
+## Siguiente paso: un único programa
+Está descrito más abajo. Antes, conviene dejar el inventario al día:
+1. Apunta en cada bobina lo que le queda hoy, con "Corregir gramos".
+2. En Trabajos, pulsa "Marcar todos como ya contados". Desde entonces, solo hay que descontar los trabajos nuevos.
 
-**Sin comprobar con la cuenta real:** que la nube entregue el historial completo. La paginación (`after`) sale de documentación no oficial. Si faltan trabajos, la aplicación dice cuántos.
+## Historial de Bambu Lab
+**Probado con la cuenta real el 2026-12-29:** aparecen todos los trabajos. Falta confirmar que los gramos y los colores se parecen a los reales.
 
 Cosas que se sabe de esos datos:
 - Los gramos son los previstos e incluyen la purga. En una impresión fallida pueden ser más que los gastados.
@@ -41,11 +41,12 @@ Fuentes: [historial de la nube](https://github.com/Doridian/OpenBambuAPI/blob/ma
 
 **Seguridad:** el correo y los códigos se escriben solo en la aplicación. Nunca en el chat, en el código ni en Git.
 
-## Después: un único programa
+## Un único programa
 FastAPI servirá la interfaz ya compilada y PyInstaller lo reunirá todo en un programa. Está explicado en la decisión 19 de `Arquitectura.md`.
 
 ## Dónde está cada cosa
 - **Reglas de stock:** `backend/app/db/ledger.py`. Es el único archivo que cambia gramos.
+- **Protección frente a otras webs:** `backend/app/main.py`
 - **Rutas:** `backend/app/api/`
 - **Conexión con Bambu Lab:** `backend/app/connectors/bambu_cloud.py`
 - **Vistas y piezas visuales:** `frontend/src/components/`

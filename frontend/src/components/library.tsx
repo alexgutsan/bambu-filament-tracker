@@ -1,6 +1,7 @@
 import { useState } from "react";
 import type { ColorToRestock, ColorUse, Spool } from "../api";
 import { colorOrder } from "../color";
+import { formatSpools } from "../format";
 import { buttonStyles, titleStyle } from "../styles";
 import { Icon } from "./icon";
 import { Shelf } from "./shelf";
@@ -10,11 +11,8 @@ import { SpoolForm } from "./spool-form";
 
 /** Separa las bobinas por material. Primero, el que tenga más bobinas. */
 function groupByMaterial(spools: Spool[]): [string, Spool[]][] {
-  const groups = new Map<string, Spool[]>();
-  for (const spool of spools) {
-    const material = spool.material.toUpperCase(); // "pla" y "PLA" van juntos.
-    groups.set(material, [...(groups.get(material) ?? []), spool]);
-  }
+  // En mayúsculas, para que "pla" y "PLA" vayan juntos.
+  const groups = Map.groupBy(spools, (spool) => spool.material.toUpperCase());
   return [...groups].sort(
     ([nameA, a], [nameB, b]) =>
       b.length - a.length || nameA.localeCompare(nameB),
@@ -56,8 +54,7 @@ export function Library({ spools, colors, restock, onChange }: LibraryProps) {
           </h2>
           {visible.length > 0 && (
             <p className="mt-2 text-lg text-texto-suave">
-              {visible.length === 1 ? "1 bobina" : `${visible.length} bobinas`}{" "}
-              en{" "}
+              {formatSpools(visible.length)} en{" "}
               {groups.length === 1
                 ? "1 material"
                 : `${groups.length} materiales`}

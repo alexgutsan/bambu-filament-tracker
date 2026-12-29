@@ -5,7 +5,6 @@ export type Printer = {
   id: number;
   name: string;
   model: string;
-  connection_mode: string;
 };
 
 export type SpoolDetails = {

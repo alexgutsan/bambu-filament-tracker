@@ -25,7 +25,6 @@ class PrinterRead(PrinterData):
     model_config = ConfigDict(from_attributes=True)
 
     id: int
-    connection_mode: str
 
 
 @router.get("", response_model=list[PrinterRead])

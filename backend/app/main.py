@@ -5,6 +5,7 @@ from contextlib import asynccontextmanager
 from typing import Literal
 
 from fastapi import FastAPI, Request
+from fastapi.middleware.trustedhost import TrustedHostMiddleware
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 
@@ -25,6 +26,25 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
 
 
 app = FastAPI(title="Bambu Tracker", lifespan=lifespan)
+# Solo se atiende a quien llama a este ordenador por su nombre. Impide que otra
+# web se haga pasar por local para leer tus datos.
+app.add_middleware(TrustedHostMiddleware, allowed_hosts=["127.0.0.1", "localhost"])
+
+
+@app.middleware("http")
+async def reject_other_websites(request: Request, call_next):
+    """Rechaza los cambios que pida otra página abierta en tu navegador.
+
+    El navegador añade esta cabecera a cada petición y las páginas no pueden
+    falsificarla. Las consultas no hace falta frenarlas: no cambian nada y el
+    navegador no deja que otra web lea la respuesta.
+    """
+    other_site = request.headers.get("sec-fetch-site") == "cross-site"
+    if other_site and request.method != "GET":
+        return JSONResponse({"detail": "Petición de otra web."}, status_code=403)
+    return await call_next(request)
+
+
 app.include_router(printers.router)
 app.include_router(spools.router)
 app.include_router(jobs.router)

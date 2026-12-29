@@ -5,7 +5,7 @@ import {
   useReducedMotion,
 } from "motion/react";
 import type { Spool } from "../api";
-import { formatGrams, formatJobs } from "../format";
+import { formatGrams, formatJobs, formatSpools } from "../format";
 import { Spool3D } from "./spool-3d";
 
 /** Lo llena que está una bobina: de 0 a 1. */
@@ -17,13 +17,7 @@ const spoolLevel = (spool: Spool) =>
  * llena: suele ser la que se está gastando.
  */
 function groupByColor(spools: Spool[]): Spool[][] {
-  const groups = new Map<string, Spool[]>();
-  for (const spool of spools) {
-    groups.set(spool.color_key, [
-      ...(groups.get(spool.color_key) ?? []),
-      spool,
-    ]);
-  }
+  const groups = Map.groupBy(spools, (spool) => spool.color_key);
   return [...groups.values()].map((group) =>
     group.sort((a, b) => spoolLevel(a) - spoolLevel(b)),
   );
@@ -56,8 +50,6 @@ export function Shelf({
   lowColors,
   onSelect,
 }: ShelfProps) {
-  const count = spools.length === 1 ? "1 bobina" : `${spools.length} bobinas`;
-
   return (
     <section
       aria-label={`Estantería de ${material}`}
@@ -69,7 +61,7 @@ export function Shelf({
           {material}
         </h3>
         <p className="text-sm">
-          {count}, {totalGrams(spools)}
+          {formatSpools(spools.length)}, {totalGrams(spools)}
         </p>
       </header>
       {/* flex-1: si el mueble de al lado es más alto, este añade baldas vacías. */}
@@ -137,7 +129,7 @@ function ShelfSpool({
         onHoverEnd={() => turn(false)}
         aria-label={[
           `${spool.material} ${spool.color_name}`,
-          several ? `${spools.length} bobinas` : spool.brand,
+          several ? formatSpools(spools.length) : spool.brand,
           `quedan ${totalGrams(spools)}`,
           formatJobs(jobCount),
           ...(isLow ? ["conviene reponer"] : []),

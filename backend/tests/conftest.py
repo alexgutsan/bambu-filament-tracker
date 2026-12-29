@@ -61,5 +61,5 @@ def session(engine) -> Session:
 def client(tmp_path, monkeypatch):
     """Aplicación arrancada con una base de datos temporal."""
     monkeypatch.setenv("BAMBU_TRACKER_DB", str(tmp_path / "test.db"))
-    with TestClient(app) as client:
+    with TestClient(app, base_url="http://localhost") as client:
         yield client

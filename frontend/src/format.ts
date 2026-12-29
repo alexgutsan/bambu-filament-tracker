@@ -22,6 +22,8 @@ export const formatGrams = (value: string) =>
   `${number.format(Number(value))} g`;
 export const formatJobs = (count: number) =>
   count === 1 ? "1 trabajo" : `${count} trabajos`;
+export const formatSpools = (count: number) =>
+  count === 1 ? "1 bobina" : `${count} bobinas`;
 export const formatPrice = (value: string) => euros.format(Number(value));
 // Se añade la hora local para que una fecha sin hora no cambie de día.
 export const formatDay = (value: string) =>
