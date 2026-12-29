@@ -30,6 +30,8 @@ class StockStatus(StrEnum):
     PENDING = "pending"  # Importado, sin descontar
     APPLIED = "applied"  # Descontado
     REVERTED = "reverted"  # Se descontó y luego se devolvió
+    # No toca las bobinas: sus gramos ya se apuntaron con este trabajo gastado
+    SKIPPED = "skipped"
 
 
 class LedgerType(StrEnum):
@@ -146,23 +148,18 @@ class JobUsage(Base):
     """Consumo de un filamento dentro de un trabajo: una fila por filamento."""
 
     __tablename__ = "job_usages"
-    __table_args__ = (
-        CheckConstraint(
-            "print_grams >= 0 AND purge_grams >= 0 AND waste_grams >= 0",
-            name="grams_not_negative",
-        ),
-    )
+    __table_args__ = (CheckConstraint("grams >= 0", name="grams_not_negative"),)
 
     id: Mapped[int] = mapped_column(primary_key=True)
     job_id: Mapped[int] = mapped_column(ForeignKey("print_jobs.id"), index=True)
     # Lo que dice la impresora, por ejemplo «PLA negro». Ayuda a elegir la bobina.
     filament: Mapped[str]
+    color_hex: Mapped[str | None]
     # Última bobina usada; vacío hasta confirmarla. Si hubo varias, lo que salió
     # de cada una está en stock_ledger.
     spool_id: Mapped[int | None] = mapped_column(ForeignKey("spools.id"))
-    print_grams: Mapped[Decimal] = mapped_column(TwoDecimals)
-    purge_grams: Mapped[Decimal] = mapped_column(TwoDecimals)
-    waste_grams: Mapped[Decimal] = mapped_column(TwoDecimals)
+    # Todo lo que sale de la bobina: pieza, purga y restos.
+    grams: Mapped[Decimal] = mapped_column(TwoDecimals)
 
     job: Mapped[PrintJob] = relationship(back_populates="usages")
 

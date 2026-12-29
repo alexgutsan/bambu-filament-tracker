@@ -13,14 +13,27 @@ const images: Record<string, string> = {
 type PrinterButtonProps = {
   /** undefined si todavía no se ha configurado ninguna. */
   printer: Printer | undefined;
+  /** Si la cuenta de Bambu Lab está conectada. */
+  connected: boolean;
   onChange: () => Promise<void>;
 };
 
 /** Botón de la cabecera con la impresora. Al pulsarlo se configura. */
-export function PrinterButton({ printer, onChange }: PrinterButtonProps) {
+export function PrinterButton({
+  printer,
+  connected,
+  onChange,
+}: PrinterButtonProps) {
   const [editing, setEditing] = useState(false);
   const title = printer ? "Editar impresora" : "Configurar impresora";
   const image = printer && images[printer.model.trim().toUpperCase()];
+
+  /** Olvida el acceso guardado. Los trabajos ya traídos se conservan. */
+  async function disconnect() {
+    // Si falla, la ventana sigue mostrando la cuenta como conectada.
+    await api.disconnectBambu().catch(() => {});
+    await onChange();
+  }
 
   return (
     <>
@@ -44,12 +57,14 @@ export function PrinterButton({ printer, onChange }: PrinterButtonProps) {
                 {printer.name}
               </span>
               <span className="flex items-center gap-1.5 text-xs font-normal text-texto-suave">
-                <span className="size-1.5 shrink-0 rounded-full bg-carrete-borde" />
+                <span
+                  className={`size-1.5 shrink-0 rounded-full ${connected ? "bg-[#5f9a63]" : "bg-carrete-borde"}`}
+                />
                 {/* En el móvil no cabe el modelo: ya se ve en la imagen. */}
                 <span className={image ? "max-sm:hidden" : ""}>
                   {printer.model},
                 </span>
-                sin conexión
+                {connected ? "conectada" : "sin conexión"}
               </span>
             </span>
           </span>
@@ -85,6 +100,18 @@ export function PrinterButton({ printer, onChange }: PrinterButtonProps) {
             required
             maxLength={100}
           />
+          {connected && (
+            <div className="flex items-center justify-between gap-3 rounded-2xl bg-fondo px-4 py-2">
+              <span>Cuenta de Bambu Lab conectada</span>
+              <button
+                type="button"
+                onClick={() => void disconnect()}
+                className={buttonStyles.textDanger}
+              >
+                Desconectar
+              </button>
+            </div>
+          )}
         </FormDialog>
       )}
     </>

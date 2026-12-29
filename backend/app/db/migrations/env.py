@@ -34,5 +34,7 @@ connection = context.config.attributes.get("connection")
 if connection is not None:
     run(connection)
 else:
-    with create_db_engine(database_path()).begin() as new_connection:
+    with create_db_engine(
+        database_path(), foreign_keys=False
+    ).begin() as new_connection:
         run(new_connection)

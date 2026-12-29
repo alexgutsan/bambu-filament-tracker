@@ -3,14 +3,13 @@ import { useState } from "react";
 import { api, type Job, type Spool, type Usage } from "../api";
 import { formatDayAndTime, formatGrams } from "../format";
 import { buttonStyles, cardStyle } from "../styles";
-import type { Breakdown } from "../usage-kinds";
 import { AdjustForm } from "./adjust-form";
 import { ApplyForm } from "./apply-form";
+import { ColorDot } from "./color-dot";
 import { DeleteJobForm } from "./delete-job-form";
 import { Field } from "./field";
 import { FormDialog } from "./form-dialog";
 import { Icon, type IconName } from "./icon";
-import { UsageBar } from "./usage-bar";
 
 const resultView: Record<
   Job["result"],
@@ -26,6 +25,7 @@ const statusView: Record<Job["stock_status"], { text: string; style: string }> =
     pending: { text: "Sin descontar", style: "bg-arcilla" },
     applied: { text: "Descontado", style: "bg-salvia" },
     reverted: { text: "Revertido", style: "bg-fondo" },
+    skipped: { text: "Ya contado", style: "bg-arena" },
   };
 
 type JobRowProps = {
@@ -38,22 +38,13 @@ type JobRowProps = {
 export function JobRow({ job, spools, onChange }: JobRowProps) {
   // Qué ventana está abierta. Para ajustar, se guarda el consumo elegido.
   const [open, setOpen] = useState<
-    "apply" | "revert" | "delete" | Usage | null
+    "apply" | "revert" | "skip" | "delete" | Usage | null
   >(null);
   const [expanded, setExpanded] = useState(false);
   const close = () => setOpen(null);
   const result = resultView[job.result];
   const status = statusView[job.stock_status];
   const applied = job.stock_status === "applied";
-
-  // Suma de los filamentos, para dibujar el reparto del trabajo.
-  const sum = (key: keyof Breakdown) =>
-    String(job.usages.reduce((total, usage) => total + Number(usage[key]), 0));
-  const breakdown = {
-    print_grams: sum("print_grams"),
-    purge_grams: sum("purge_grams"),
-    waste_grams: sum("waste_grams"),
-  };
 
   // "PLA Negro de Bambu Lab (15 g), PLA Negro de Sunlu (24,65 g)"
   const takenFrom = job.taken
@@ -80,16 +71,22 @@ export function JobRow({ job, spools, onChange }: JobRowProps) {
             {result.text}, {formatDayAndTime(job.finished_at)}
           </span>
         </span>
-        <span className="max-sm:col-start-2">
-          <UsageBar usage={breakdown} />
-        </span>
-        <span className="font-semibold tabular-nums max-sm:col-start-2 sm:text-right">
-          {formatGrams(job.total_grams)}
-        </span>
-        <span
-          className={`justify-self-start rounded-full max-sm:col-start-2 px-3 py-1 text-sm font-medium sm:justify-self-end ${status.style}`}
-        >
-          {status.text}
+        {/* En el móvil van en una línea; en pantallas anchas, "contents" hace
+            que cada dato ocupe su propia columna. */}
+        <span className="col-start-2 flex flex-wrap items-center gap-3 sm:contents">
+          <span className="flex flex-wrap gap-1 sm:justify-end">
+            {job.usages.map((usage) => (
+              <ColorDot key={usage.id} color={usage.color_hex} />
+            ))}
+          </span>
+          <span className="font-semibold tabular-nums sm:text-right">
+            {formatGrams(job.total_grams)}
+          </span>
+          <span
+            className={`rounded-full px-3 py-1 text-sm font-medium sm:justify-self-end ${status.style}`}
+          >
+            {status.text}
+          </span>
         </span>
       </button>
 
@@ -103,66 +100,39 @@ export function JobRow({ job, spools, onChange }: JobRowProps) {
             transition={{ duration: 0.25, ease: "easeOut" }}
           >
             <div className="px-5 pb-5 sm:px-6">
-              {/* Si la tabla no cabe, se desplaza dentro de su tarjeta. "relative" evita
-          que su texto oculto ensanche la página. */}
-              <div className="relative overflow-x-auto">
-                <table className="w-full text-right text-sm tabular-nums">
-                  <thead className="text-texto-suave">
-                    <tr>
-                      <th className="py-1 pr-3 text-left font-medium">
-                        Filamento
-                      </th>
-                      <th className="px-1.5 py-1 sm:px-3 font-medium">
-                        Impresión
-                      </th>
-                      <th className="px-1.5 py-1 sm:px-3 font-medium">Purga</th>
-                      <th className="px-1.5 py-1 sm:px-3 font-medium">
-                        Desecho
-                      </th>
-                      {applied && (
-                        <th className="py-1 pl-3">
-                          <span className="sr-only">Acciones</span>
-                        </th>
-                      )}
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {job.usages.map((usage) => (
-                      <tr key={usage.id} className="border-t border-borde">
-                        <td className="py-1 pr-3 text-left">
-                          {usage.filament}
-                        </td>
-                        <td className="px-1.5 py-1 sm:px-3 whitespace-nowrap">
-                          {formatGrams(usage.print_grams)}
-                        </td>
-                        <td className="px-1.5 py-1 sm:px-3 whitespace-nowrap">
-                          {formatGrams(usage.purge_grams)}
-                        </td>
-                        <td className="px-1.5 py-1 sm:px-3 whitespace-nowrap">
-                          {formatGrams(usage.waste_grams)}
-                        </td>
-                        {applied && (
-                          <td className="py-1 pr-2 pl-1.5 sm:pl-3">
-                            <button
-                              onClick={() => setOpen(usage)}
-                              aria-label={`Ajustar ${usage.filament}`}
-                              className={buttonStyles.text}
-                            >
-                              Ajustar
-                            </button>
-                          </td>
-                        )}
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
+              <ul className="divide-y divide-borde border-t border-borde">
+                {job.usages.map((usage) => (
+                  <li key={usage.id} className="flex items-center gap-3 py-2">
+                    <ColorDot color={usage.color_hex} />
+                    <span className="min-w-0 flex-1 break-words">
+                      {usage.filament}
+                    </span>
+                    <span className="font-medium whitespace-nowrap tabular-nums">
+                      {formatGrams(usage.grams)}
+                    </span>
+                    {applied && (
+                      <button
+                        onClick={() => setOpen(usage)}
+                        aria-label={`Ajustar ${usage.filament}`}
+                        className={buttonStyles.text}
+                      >
+                        Ajustar
+                      </button>
+                    )}
+                  </li>
+                ))}
+              </ul>
 
-              <div className="mt-3 flex flex-wrap items-center justify-between gap-3 border-t border-borde pt-3">
+              <div className="flex flex-wrap items-center justify-between gap-3 border-t border-borde pt-3">
                 <div className="min-w-0">
                   {takenFrom && (
                     <p className="text-sm text-texto-suave">
                       Descontado de {takenFrom}
+                    </p>
+                  )}
+                  {job.stock_status === "skipped" && (
+                    <p className="text-sm text-texto-suave">
+                      Tus bobinas ya lo tenían en cuenta: no se ha descontado.
                     </p>
                   )}
                 </div>
@@ -173,6 +143,14 @@ export function JobRow({ job, spools, onChange }: JobRowProps) {
                   >
                     Eliminar
                   </button>
+                  {job.stock_status === "pending" && (
+                    <button
+                      onClick={() => setOpen("skip")}
+                      className={buttonStyles.secondary}
+                    >
+                      Ya contado
+                    </button>
+                  )}
                   {applied ? (
                     <button
                       onClick={() => setOpen("revert")}
@@ -185,9 +163,9 @@ export function JobRow({ job, spools, onChange }: JobRowProps) {
                       onClick={() => setOpen("apply")}
                       className={buttonStyles.primary}
                     >
-                      {job.stock_status === "pending"
-                        ? "Descontar"
-                        : "Volver a descontar"}
+                      {job.stock_status === "reverted"
+                        ? "Volver a descontar"
+                        : "Descontar"}
                     </button>
                   )}
                 </div>
@@ -223,6 +201,22 @@ export function JobRow({ job, spools, onChange }: JobRowProps) {
             el trabajo de nuevo.
           </p>
           <Field label="Motivo" name="reason" required maxLength={100} />
+        </FormDialog>
+      )}
+      {open === "skip" && (
+        <FormDialog
+          title="Marcar como ya contado"
+          submitLabel="Marcar como ya contado"
+          onClose={close}
+          onSubmit={async () => {
+            await api.skipJob(job.id);
+            await onChange();
+          }}
+        >
+          <p>
+            Los gramos de tus bobinas no cambiarán. Úsalo si ya apuntaste lo que
+            les queda después de esta impresión.
+          </p>
         </FormDialog>
       )}
       {typeof open === "object" && open !== null && (

@@ -19,9 +19,8 @@ Grams = Annotated[Decimal, Field(ge=0, le=100_000)]
 
 class ImportedFilament(BaseModel):
     name: Text
-    print_grams: Grams
-    purge_grams: Grams = Decimal(0)
-    waste_grams: Grams = Decimal(0)
+    grams: Grams  # Todo lo gastado: pieza, purga y restos.
+    color_hex: Annotated[str, Field(pattern=r"^#[0-9a-fA-F]{6}$")] | None = None
 
 
 class ImportedJob(BaseModel):

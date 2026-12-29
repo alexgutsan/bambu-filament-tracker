@@ -43,8 +43,8 @@ def import_job(session, printer_id=1) -> tuple[PrintJob, bool]:
         finished_at=datetime(2026, 12, 29, 10, tzinfo=UTC),
         result=PrintResult.SUCCESS,
         consumptions=[
-            ("PLA negro", Consumption(100, 0, 5)),
-            ("PLA rojo", Consumption(50, 0, 7)),
+            Consumption("PLA negro", 105),
+            Consumption("PLA rojo", 57),
         ],
     )
 
@@ -240,7 +240,7 @@ def test_revertir_devuelve_a_cada_bobina_lo_suyo(session, split_job):
 def test_el_ajuste_se_aplica_a_la_ultima_bobina(session, split_job):
     almost_empty, black, job = split_job
 
-    ledger.adjust_usage(session, job.usages[0].id, Consumption(95, 0, 0), "Pesado")
+    ledger.adjust_usage(session, job.usages[0].id, 95, "Pesado")
     session.commit()
 
     assert (almost_empty.remaining_grams, black.remaining_grams) == (0, 945)
@@ -250,7 +250,7 @@ def test_un_ajuste_no_devuelve_mas_de_lo_que_salio_de_la_bobina(session, split_j
     _, _, job = split_job
 
     with pytest.raises(StockError, match="Revierte el trabajo"):
-        ledger.adjust_usage(session, job.usages[0].id, Consumption(30, 0, 0), "Pesado")
+        ledger.adjust_usage(session, job.usages[0].id, 30, "Pesado")
 
 
 def test_si_no_hay_gramos_suficientes_no_descuenta_nada(session, scenario):
@@ -271,7 +271,7 @@ def test_un_ajuste_tampoco_deja_la_bobina_en_negativo(session, scenario):
     apply(session, job, black, red)
 
     with pytest.raises(StockError, match="solo le quedan 895,00 g"):
-        ledger.adjust_usage(session, job.usages[0].id, Consumption(2000, 0, 0), "Error")
+        ledger.adjust_usage(session, job.usages[0].id, 2000, "Error")
 
 
 # --- Ajuste ---
@@ -281,9 +281,7 @@ def test_ajustar_anota_solo_la_diferencia(session, scenario):
     black, red, job = scenario
     apply(session, job, black, red)
 
-    ledger.adjust_usage(
-        session, job.usages[0].id, Consumption(100, 0, 2.5), "Pesé el desecho"
-    )
+    ledger.adjust_usage(session, job.usages[0].id, 102.5, "Pesé el desecho")
     session.commit()
 
     assert black.remaining_grams == Decimal("897.50")
@@ -293,22 +291,51 @@ def test_ajustar_anota_solo_la_diferencia(session, scenario):
     assert_ledger_matches(session)
 
 
-def test_cambiar_solo_el_reparto_tambien_queda_anotado(session, scenario):
+def test_ajustar_al_mismo_valor_no_anota_nada(session, scenario):
     black, red, job = scenario
     apply(session, job, black, red)
 
-    ledger.adjust_usage(session, job.usages[0].id, Consumption(100, 5, 0), "Era purga")
+    ledger.adjust_usage(session, job.usages[0].id, 105, "Sin cambios")
     session.commit()
 
-    assert black.remaining_grams == 895
-    assert [e.delta_grams for e in entries(session, LedgerType.ADJUSTMENT)] == [0]
+    assert entries(session, LedgerType.ADJUSTMENT) == []
 
 
 def test_no_se_ajusta_un_trabajo_sin_descontar(session, scenario):
     _, _, job = scenario
 
     with pytest.raises(StockError, match="Solo se puede ajustar"):
-        ledger.adjust_usage(session, job.usages[0].id, Consumption(1, 0, 0), "Error")
+        ledger.adjust_usage(session, job.usages[0].id, 1, "Error")
+
+
+# --- Trabajos ya contados ---
+
+
+def test_un_trabajo_ya_contado_no_toca_las_bobinas(session, scenario):
+    black, red, job = scenario
+
+    ledger.skip_pending_jobs(session, 1)
+    session.commit()
+
+    session.refresh(job)
+    assert job.stock_status == StockStatus.SKIPPED
+    assert (black.remaining_grams, red.remaining_grams) == (1000, 1000)
+    # Si fue un error, todavía se puede descontar.
+    apply(session, job, black, red)
+    assert (black.remaining_grams, red.remaining_grams) == (895, 943)
+
+
+def test_marcar_los_pendientes_no_cambia_los_descontados(session, scenario):
+    black, red, job = scenario
+    apply(session, job, black, red)
+
+    ledger.skip_pending_jobs(session, 1)
+    session.commit()
+    session.refresh(job)
+
+    assert job.stock_status == StockStatus.APPLIED
+    with pytest.raises(StockError, match="Reviértelo primero"):
+        ledger.skip_job(session, job.id)
 
 
 # --- Reversión ---
@@ -317,7 +344,7 @@ def test_no_se_ajusta_un_trabajo_sin_descontar(session, scenario):
 def test_revertir_devuelve_tambien_los_ajustes(session, scenario):
     black, red, job = scenario
     apply(session, job, black, red)
-    ledger.adjust_usage(session, job.usages[0].id, Consumption(80, 0, 5), "Menos")
+    ledger.adjust_usage(session, job.usages[0].id, 85, "Menos")
 
     ledger.revert_job(session, job.id, "Trabajo equivocado")
     session.commit()

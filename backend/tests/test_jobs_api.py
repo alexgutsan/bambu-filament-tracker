@@ -70,7 +70,7 @@ def test_descontar_ajustar_y_revertir(imported):
     ]
     assert apply(client, job, [black], [red]).status_code == 409  # Ya descontado.
 
-    correction = {"print_grams": 100, "purge_grams": 0, "waste_grams": 2.5}
+    correction = {"grams": 102.5}
     usage_url = f"/api/usages/{job['usages'][0]['id']}/adjustments"
     response = client.post(usage_url, json=correction | {"reason": "Pesado"})
     assert response.status_code == 204
@@ -104,7 +104,7 @@ def test_si_la_bobina_se_acaba_se_anade_otra(imported):
         ({"finished_at": "2026-12-26T18:30:00"}, "finished_at"),  # Sin zona horaria
         ({"result": "bien"}, "result"),
         ({"filaments": []}, "filaments"),
-        ({"filaments": [{"name": "PLA", "print_grams": -1}]}, "print_grams"),
+        ({"filaments": [{"name": "PLA", "grams": -1}]}, "grams"),
     ],
 )
 def test_un_trabajo_mal_escrito_anula_toda_la_importacion(client, change, place):
@@ -161,7 +161,7 @@ def test_eliminar_un_trabajo_descontado(imported, return_grams, expected):
     # Un trabajo eliminado ya no admite más cambios.
     assert apply(client, job, [black], [red]).status_code == 404
     usage_url = f"/api/usages/{job['usages'][0]['id']}/adjustments"
-    grams = {"print_grams": 1, "purge_grams": 0, "waste_grams": 0}
+    grams = {"grams": 1}
     response = client.post(usage_url, json=grams | {"reason": "X"})
     assert response.status_code == 404
 
@@ -220,7 +220,7 @@ def test_un_trabajo_sobrevive_a_la_bobina_que_uso(imported):
 
 
 def test_resumen_sin_datos(client):
-    assert set(client.get("/api/summary").json().values()) == {0, "0", "0.00"}
+    assert set(client.get("/api/summary").json().values()) == {0, "0"}
 
 
 def test_resumen_del_gasto(imported):
@@ -236,9 +236,6 @@ def test_resumen_del_gasto(imported):
         "remaining_grams": "1798.35",  # 2000 - 162 - 39.65
         "initial_grams": "2000.00",
         "job_count": 2,
-        "print_grams": "150.00",
-        "purge_grams": "1.20",
-        "waste_grams": "50.45",
         "total_grams": "201.65",
     }
     assert client.get("/api/summary").json() == expected
@@ -279,7 +276,7 @@ def test_cuenta_los_trabajos_de_cada_bobina(imported):
     assert ranking(client) == [("Negro", 2, "144.65"), ("Rojo", 1, "57.00")]
 
     # Un ajuste no suma otro trabajo, y uno revertido deja de contar.
-    grams = {"print_grams": 100, "purge_grams": 0, "waste_grams": 5}
+    grams = {"grams": 100}
     usage_url = f"/api/usages/{pot['usages'][0]['id']}/adjustments"
     client.post(usage_url, json=grams | {"reason": "Reparto"})
     assert job_counts(client)[black] == 2
@@ -300,6 +297,34 @@ def test_el_ranking_junta_las_bobinas_del_mismo_color(imported):
     # Eliminar una bobina no cambia lo que se ha usado.
     client.delete(f"/api/spools/{old}")
     assert ranking(client) == [("negro", 1, "882.50")]
+
+
+def test_los_trabajos_ya_contados_salen_en_las_estadisticas(imported):
+    client = imported
+    black = new_spool(client, "negro")
+    apply(client, find_job(client, "auriculares"), [black])
+
+    assert client.post("/api/printers/1/skip-pending").status_code == 204
+
+    assert remaining(client) == {black: 960.35}
+    after = client.get("/api/summary").json()
+    assert (after["job_count"], after["total_grams"]) == (3, "1084.15")
+    # Se juntan con la bobina del mismo material y color.
+    assert ranking(client) == [("negro", 3, "1027.15"), ("Rojo", 1, "57.00")]
+
+    # Uno eliminado deja de contar: sus gramos no salieron de ninguna bobina.
+    delete_job(client, find_job(client, "Maceta"), return_grams=False)
+    assert client.get("/api/summary").json()["total_grams"] == "922.15"
+
+
+def test_marcar_un_solo_trabajo_como_ya_contado(imported):
+    client = imported
+    job = find_job(client, "Casco")
+
+    assert client.post(f"/api/jobs/{job['id']}/skip").status_code == 204
+
+    statuses = [j["stock_status"] for j in client.get("/api/jobs").json()]
+    assert statuses == ["skipped", "pending", "pending"]
 
 
 # --- Reposición ---

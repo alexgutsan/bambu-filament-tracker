@@ -8,7 +8,7 @@ export function RestockList({ colors }: { colors: ColorToRestock[] }) {
   return (
     <section
       aria-label="Para reponer"
-      className={`${cardStyle} mb-5 p-6 sm:p-8`}
+      className={`${cardStyle} min-w-0 p-6 sm:p-8`}
     >
       <h3 className="text-2xl font-bold">Para reponer</h3>
       <p className="mt-1 text-texto-suave">
@@ -17,7 +17,7 @@ export function RestockList({ colors }: { colors: ColorToRestock[] }) {
           : "Queda un cuarto de bobina o menos. Primero, los que más usas."}
       </p>
       {colors.length > 0 && (
-        <ul className="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        <ul className="mt-5 grid gap-3 lg:grid-cols-2">
           {colors.map((color) => {
             const empty = Number(color.remaining_grams) === 0;
             return (

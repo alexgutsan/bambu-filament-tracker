@@ -16,8 +16,12 @@ def database_path() -> Path:
     return Path(os.environ.get("BAMBU_TRACKER_DB", DEFAULT_PATH))
 
 
-def create_db_engine(path: Path) -> Engine:
-    """Prepara la conexión y crea la carpeta del archivo si no existe."""
+def create_db_engine(path: Path, foreign_keys: bool = True) -> Engine:
+    """Prepara la conexión y crea la carpeta del archivo si no existe.
+
+    `foreign_keys` hace que SQLite compruebe las relaciones entre tablas, por
+    ejemplo que un consumo pertenezca a un trabajo que existe.
+    """
     path.parent.mkdir(parents=True, exist_ok=True)
     engine = create_engine(f"sqlite:///{path}")
 
@@ -25,8 +29,7 @@ def create_db_engine(path: Path) -> Engine:
     def configure_connection(connection, _record):
         # Las transacciones las abrimos nosotros en begin_transaction.
         connection.isolation_level = None
-        # SQLite solo comprueba las relaciones entre tablas si se lo pedimos.
-        connection.execute("PRAGMA foreign_keys = ON")
+        connection.execute(f"PRAGMA foreign_keys = {'ON' if foreign_keys else 'OFF'}")
 
     @event.listens_for(engine, "begin")
     def begin_transaction(connection):
@@ -37,10 +40,21 @@ def create_db_engine(path: Path) -> Engine:
     return engine
 
 
-def upgrade_database(engine: Engine) -> None:
-    """Aplica las migraciones pendientes. Si no hay ninguna, no cambia nada."""
+def upgrade_database(path: Path) -> None:
+    """Aplica las migraciones pendientes. Si no hay ninguna, no cambia nada.
+
+    Para cambiar una tabla, SQLite obliga a crearla de nuevo y borrar la antigua.
+    Durante ese momento hay relaciones que no apuntan a nada: por eso se
+    comprueban al final y no a cada paso. Si algo falla, se deshace todo.
+    """
     config = Config()
     config.set_main_option("script_location", str(DB_FOLDER / "migrations"))
-    with engine.begin() as connection:
-        config.attributes["connection"] = connection
-        command.upgrade(config, "head")
+    engine = create_db_engine(path, foreign_keys=False)
+    try:
+        with engine.begin() as connection:
+            config.attributes["connection"] = connection
+            command.upgrade(config, "head")
+            if connection.exec_driver_sql("PRAGMA foreign_key_check").first():
+                raise RuntimeError("La migración ha dejado datos sin relacionar.")
+    finally:
+        engine.dispose()

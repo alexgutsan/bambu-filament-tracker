@@ -1,4 +1,4 @@
-"""Rutas de los trabajos: importar, descontar, ajustar y revertir."""
+"""Rutas de los trabajos: importar, descontar, omitir, ajustar y revertir."""
 
 from datetime import datetime
 from decimal import Decimal
@@ -7,10 +7,11 @@ from typing import Annotated
 from fastapi import APIRouter
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import func, select
-from sqlalchemy.orm import selectinload
+from sqlalchemy.orm import Session, selectinload
 
 from app.api.dependencies import Grams, SessionDep, Text
-from app.connectors.json_file import read_jobs
+from app.connectors import bambu_cloud
+from app.connectors.json_file import ImportedJob, read_jobs
 from app.db import ledger
 from app.db.models import LedgerEntry, PrintJob, PrintResult, Spool, StockStatus
 from app.domain.consumption import Consumption
@@ -25,9 +26,8 @@ class UsageRead(BaseModel):
 
     id: int
     filament: str
-    print_grams: Decimal
-    purge_grams: Decimal
-    waste_grams: Decimal
+    color_hex: str | None
+    grams: Decimal
 
 
 class TakenRead(BaseModel):
@@ -58,6 +58,11 @@ class ImportResult(BaseModel):
     already_imported: int
 
 
+class CloudImportResult(ImportResult):
+    # Los que Bambu Lab cuenta pero no se han traído: en curso o incompletos.
+    left_out: int
+
+
 class ApplyRequest(BaseModel):
     # {id_consumo: [id_bobina, ...]}, en el orden en que se usaron.
     spools_by_usage: dict[int, list[int]]
@@ -68,9 +73,7 @@ class RevertRequest(BaseModel):
 
 
 class AdjustRequest(BaseModel):
-    print_grams: Grams
-    purge_grams: Grams
-    waste_grams: Grams
+    grams: Grams
     reason: Text
 
 
@@ -112,7 +115,7 @@ def list_jobs(session: SessionDep):
             finished_at=job.finished_at,
             result=job.result,
             stock_status=job.stock_status,
-            total_grams=sum(ledger.consumption_of(u).total for u in job.usages),
+            total_grams=sum(usage.grams for usage in job.usages),
             usages=[UsageRead.model_validate(usage) for usage in job.usages],
             taken=taken.get(job.id, []),
         )
@@ -126,8 +129,27 @@ def import_jobs(printer_id: int, data: ImportRequest, session: SessionDep):
 
     Si un trabajo del archivo está mal, no se guarda ninguno.
     """
+    return save_jobs(session, printer_id, read_jobs(data.content), recover_deleted=True)
+
+
+@router.post("/printers/{printer_id}/import-cloud", response_model=CloudImportResult)
+def import_cloud_jobs(printer_id: int, session: SessionDep):
+    """Guarda los trabajos nuevos del historial de Bambu Lab. No descuenta nada.
+
+    No recupera los eliminados: la nube siempre envía el historial entero y
+    volverían a aparecer cada vez.
+    """
+    # La descarga va antes de usar la base de datos, para no bloquearla mientras.
+    jobs, left_out = bambu_cloud.download_jobs()
+    result = save_jobs(session, printer_id, jobs, recover_deleted=False)
+    return CloudImportResult(**result.model_dump(), left_out=left_out)
+
+
+def save_jobs(
+    session: Session, printer_id: int, jobs: list[ImportedJob], recover_deleted: bool
+) -> ImportResult:
+    """Guarda los trabajos que no estaban y cuenta cuántos son nuevos."""
     created = 0
-    jobs = read_jobs(data.content)
     for job in jobs:
         _, is_new = ledger.register_job(
             session,
@@ -137,9 +159,9 @@ def import_jobs(printer_id: int, data: ImportRequest, session: SessionDep):
             finished_at=job.finished_at,
             result=job.result,
             consumptions=[
-                (f.name, Consumption(f.print_grams, f.purge_grams, f.waste_grams))
-                for f in job.filaments
+                Consumption(f.name, f.grams, f.color_hex) for f in job.filaments
             ],
+            recover_deleted=recover_deleted,
         )
         created += is_new  # True cuenta como 1 y False como 0.
     return ImportResult(created=created, already_imported=len(jobs) - created)
@@ -156,6 +178,18 @@ def revert_job(job_id: int, data: RevertRequest, session: SessionDep) -> None:
     ledger.revert_job(session, job_id, data.reason)
 
 
+@router.post("/jobs/{job_id}/skip", status_code=204)
+def skip_job(job_id: int, session: SessionDep) -> None:
+    """Marca un trabajo como ya contado en los gramos de las bobinas."""
+    ledger.skip_job(session, job_id)
+
+
+@router.post("/printers/{printer_id}/skip-pending", status_code=204)
+def skip_pending_jobs(printer_id: int, session: SessionDep) -> None:
+    """Lo mismo con todos los trabajos sin descontar."""
+    ledger.skip_pending_jobs(session, printer_id)
+
+
 @router.delete("/jobs/{job_id}", status_code=204)
 def delete_job(job_id: int, return_grams: bool, session: SessionDep) -> None:
     ledger.delete_job(session, job_id, return_grams)
@@ -163,5 +197,4 @@ def delete_job(job_id: int, return_grams: bool, session: SessionDep) -> None:
 
 @router.post("/usages/{usage_id}/adjustments", status_code=204)
 def adjust_usage(usage_id: int, data: AdjustRequest, session: SessionDep) -> None:
-    corrected = Consumption(data.print_grams, data.purge_grams, data.waste_grams)
-    ledger.adjust_usage(session, usage_id, corrected, data.reason)
+    ledger.adjust_usage(session, usage_id, data.grams, data.reason)

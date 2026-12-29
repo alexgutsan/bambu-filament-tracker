@@ -7,8 +7,11 @@ type FormDialogProps = {
   submitLabel: string;
   /** Botón rojo, para acciones que no se pueden deshacer. */
   danger?: boolean;
-  /** Recibe una función que da el texto de cada campo por su nombre. */
-  onSubmit: (field: (name: string) => string) => Promise<void>;
+  /**
+   * Recibe una función que da el texto de cada campo por su nombre. Al terminar
+   * se cierra la ventana, salvo que devuelva "keep-open".
+   */
+  onSubmit: (field: (name: string) => string) => Promise<void | "keep-open">;
   onClose: () => void;
   children: ReactNode;
 };
@@ -31,8 +34,10 @@ export function FormDialog({
     setSaving(true);
     setError("");
     try {
-      await onSubmit((name) => String(data.get(name) ?? "").trim());
-      onClose();
+      const next = await onSubmit((name) =>
+        String(data.get(name) ?? "").trim(),
+      );
+      if (next !== "keep-open") onClose();
     } catch (problem) {
       // La ventana sigue abierta: no se pierde lo que se había escrito.
       setError((problem as Error).message);
@@ -62,7 +67,7 @@ export function FormDialog({
             disabled={saving}
             className={danger ? buttonStyles.danger : buttonStyles.primary}
           >
-            {saving ? "Guardando…" : submitLabel}
+            {saving ? "Un momento…" : submitLabel}
           </button>
         </div>
       </form>

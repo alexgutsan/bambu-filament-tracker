@@ -1,2 +1,4 @@
 # Windows necesita este final de línea en los .bat
 *.bat text eol=crlf
+# Git necesita este otro para ejecutar sus comprobaciones
+.githooks/* text eol=lf

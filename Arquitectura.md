@@ -30,8 +30,8 @@ printers ──< print_jobs ──< job_usages >── spools
 |---|---|
 | `printers` | Impresoras. El estado de la conexión no se guarda: se consultará en directo |
 | `spools` | Bobinas y sus gramos restantes |
-| `print_jobs` | Trabajos importados y si están pendientes, descontados o revertidos |
-| `job_usages` | Impresión, purga y desecho de cada filamento de un trabajo |
+| `print_jobs` | Trabajos importados y si están pendientes, descontados, revertidos o ya contados |
+| `job_usages` | Gramos y color de cada filamento de un trabajo |
 | `stock_ledger` | Movimientos de cada bobina |
 
 ## Mapa del proyecto
@@ -41,8 +41,12 @@ printers ──< print_jobs ──< job_usages >── spools
 | `Abrir Bambu Tracker.bat` | Arranca la aplicación con doble clic, sin escribir comandos |
 | `backend/app/main.py` | Arranque del servidor; reúne las rutas |
 | `backend/app/api/` | Rutas de impresoras, bobinas y trabajos, y validación de lo que llega |
-| `backend/app/api/summary.py` | Calcula el resumen (lo que queda y en qué se ha gastado), el ranking de colores y qué reponer |
+| `backend/app/api/summary.py` | Calcula el resumen (lo que queda y lo gastado), el ranking de colores y qué reponer |
 | `backend/app/connectors/json_file.py` | Lee trabajos de un archivo JSON |
+| `backend/app/connectors/bambu_cloud.py` | Entra en Bambu Lab con el código del correo y descarga el historial |
+| `backend/app/connectors/token_store.py` | Guarda el pase de acceso en Windows |
+| `backend/app/connectors/color_names.py` | Pone nombre al color que envía la impresora |
+| `backend/app/api/bambu.py` | Rutas para conectar y desconectar la cuenta |
 | `backend/app/domain/consumption.py` | Reglas de consumo en Python puro |
 | `backend/app/db/models.py` | Definición de las tablas |
 | `backend/app/db/ledger.py` | Alta, descuento, ajuste, corrección y reversión: lo único que cambia el stock |
@@ -51,6 +55,7 @@ printers ──< print_jobs ──< job_usages >── spools
 | `backend/app/db/migrations/` | Historial de cambios de las tablas |
 | `backend/data/` | Tus datos; no se suben a Git |
 | `backend/tests/` | Tests |
+| `.githooks/pre-commit` | Rechaza commits que parezcan llevar credenciales |
 | `ejemplos/trabajos.json` | Archivo de muestra para probar la importación |
 | `backend/requirements.txt` | Dependencias de la aplicación |
 | `backend/requirements-dev.txt` | Lo anterior más las herramientas de desarrollo |
@@ -68,12 +73,12 @@ printers ──< print_jobs ──< job_usages >── spools
 | `frontend/src/components/library.tsx` | Biblioteca: agrupa las bobinas por material y abre la ficha de la elegida |
 | `frontend/src/components/shelf.tsx` | Mueble de un material, con sus baldas y bobinas |
 | `frontend/src/components/color-ranking.tsx` | Ranking de los colores más usados |
+| `frontend/src/components/connect-dialog.tsx` | Conecta la cuenta de Bambu Lab: correo y código |
 | `frontend/src/components/restock-list.tsx` | Lista de colores que conviene pedir |
 | `frontend/src/components/spool-details.tsx` | Ficha de una bobina, con sus datos y acciones |
 | `frontend/src/color.ts` | Orden de las bobinas por color |
 | `frontend/src/components/spool-3d.tsx` | Dibujo en 3D de una bobina |
 | `frontend/src/components/` | Resto de piezas visuales: formularios, resumen, trabajos |
-| `frontend/src/usage-kinds.ts` | Nombre y color de impresión, purga y desecho |
 | `frontend/src/index.css` | Colores del tema claro y oscuro |
 | `frontend/package.json` | Dependencias y comandos de la interfaz |
 | `frontend/package-lock.json` | Versiones exactas instaladas; lo genera npm |
@@ -87,7 +92,9 @@ printers ──< print_jobs ──< job_usages >── spools
 |---|---|---|
 | FastAPI | Crear las rutas del servidor y validar los datos | Aplicada |
 | Uvicorn | Programa que ejecuta FastAPI | Aplicada |
-| pytest y HTTPX2 | Tests; HTTPX2 permite probar las rutas | Aplicada |
+| pytest | Tests | Aplicada |
+| HTTPX2 | Hablar con Bambu Lab y probar las rutas | Aplicada |
+| keyring | Guardar el pase de acceso en el Administrador de credenciales de Windows | Aplicada |
 | Ruff | Errores y formato de Python | Aplicada |
 | React | Construir la interfaz con componentes | Aplicada |
 | Vite | Servir y compilar la interfaz | Aplicada |
@@ -173,7 +180,7 @@ printers ──< print_jobs ──< job_usages >── spools
 - **Trade-off:** cada importador debe aportar un identificador estable.
 
 ### 11. Tres tipos de gramos
-**Aplicada · 2026-12-29**
+**Sustituida por la 44 · 2026-12-29**
 
 - **Impresión:** la pieza, incluidos los soportes.
 - **Purga:** lo expulsado al cambiar de filamento, incluida la torre de purga.
@@ -191,7 +198,7 @@ printers ──< print_jobs ──< job_usages >── spools
 - **Trade-off:** requiere un paso manual por trabajo.
 
 ### 13. Historial de prueba antes que la impresora real
-**Aplicada, falta la impresora real (paso 5) · 2026-12-29**
+**Aplicada · 2026-12-29**
 
 - **Por qué:** permite construir y probar el descuento sin depender de la red ni del firmware. La lectura queda aislada en `backend/app/connectors/`.
 - **Alternativa:** empezar por la P2S, para descubrir antes sus límites, pero bloqueando el resto si falla.
@@ -373,7 +380,6 @@ printers ──< print_jobs ──< job_usages >── spools
 
 - **Por qué:** con un fondo neutro, los colores que destacan son los de los filamentos.
 - **Cómo:** todos los colores están al principio de `index.css`, con una versión clara y otra oscura. El sistema operativo decide cuál se usa.
-- **Excepción:** impresión, purga y desecho usan tonos algo más vivos. Más apagados, el verde y el azul se confundían.
 - **Alternativa descartada:** un pastel distinto para cada material, que competía con el color de las bobinas.
 - **Trade-off:** los materiales se distinguen solo por el nombre del mueble.
 
@@ -427,3 +433,48 @@ printers ──< print_jobs ──< job_usages >── spools
 - **Por qué no la foto oficial:** es de Bambu Lab, y publicarla en el repositorio de GitHub necesitaría su permiso.
 - **Alternativa:** que cada usuario suba una foto de su impresora; más personal, pero hay que guardar y servir archivos.
 - **Trade-off:** hay que dibujar o conseguir una imagen para cada modelo nuevo.
+
+### 43. Las credenciales nunca entran en el proyecto
+**Aplicada · 2026-12-29**
+
+- **Para qué sirve:** que el acceso a la cuenta de Bambu Lab no pueda acabar en GitHub ni en el programa que se reparta.
+- **Sin contraseña:** se entra con un código de un solo uso que llega por correo. No se puede filtrar lo que nunca se pide.
+- **Vigilante de Git:** `.githooks/pre-commit` revisa cada commit y lo rechaza si ve un pase, una clave, un correo o un archivo privado. Dice en qué archivo está, sin mostrar el dato.
+- **El pase de acceso:** lo guarda el Administrador de credenciales de Windows, cifrado y fuera de la carpeta del proyecto. Cada usuario tiene el suyo y el programa empaquetado no lleva ninguno. El correo y el código no se guardan.
+- **En los tests:** se usa un almacén en memoria y una nube simulada; ninguno toca la cuenta ni las credenciales reales.
+- **Alternativa:** un archivo `.env` ignorado por Git; más sencillo, pero está dentro del proyecto y sin cifrar.
+- **Trade-off:** el vigilante busca patrones, así que es una segunda barrera y no una garantía. Hay que activarlo en cada copia del repositorio.
+
+### 44. Un solo dato de gramos
+**Aplicada · 2026-12-29 · Sustituye a la 11**
+
+- **Para qué sirve:** ver sin adornos lo que gasta cada trabajo y lo que queda en cada bobina.
+- **Por qué:** para saber cuánto queda da igual si se gastó en la pieza o en la purga, y Bambu Lab envía los gramos ya sumados.
+- **Cómo:** la migración `0004` sumó impresión, purga y desecho. Los gramos de las bobinas y sus movimientos no cambiaron.
+- **Trade-off:** no se puede volver atrás: la suma no se puede separar.
+
+### 45. Historial desde la nube de Bambu Lab
+**Aplicada · 2026-12-29**
+
+- **Para qué sirve:** traer todas las impresiones con un botón, aunque se lanzaran desde el móvil con el ordenador apagado.
+- **Cómo:** se descarga el historial entero, por páginas, y se guardan solo los trabajos nuevos y terminados. Llegan sin descontar.
+- **El color:** la nube envía un código como `FFFFFFFF`. Se le pone el nombre en español más parecido, para proponer la bobina que se llame igual ("PLA Blanco").
+- **Los eliminados no vuelven:** la nube siempre envía todo, así que reaparecerían cada vez. Un archivo JSON sí los recupera, porque importarlo es una decisión concreta.
+- **Alternativa:** leer la impresora por la red local; no necesita cuenta, pero exige tener el ordenador encendido mientras imprime.
+- **Trade-off:** no es una vía oficial y puede dejar de funcionar. Cada tres meses, más o menos, hay que pedir otro código. Los gramos son los previstos: si una impresión falla, pueden ser más que los gastados y hay que ajustarlos.
+
+### 46. Trabajos ya contados
+**Aplicada · 2026-12-29**
+
+- **Para qué sirve:** traer todo el historial sin que descuente de bobinas cuyos gramos ya se han apuntado.
+- **Cómo:** el estado `skipped` deja el trabajo sin movimientos. Se puede marcar uno o todos los pendientes, y descontarlos más adelante.
+- **Estadísticas:** cuentan en el gasto total y en el ranking de colores, porque ese filamento se usó.
+- **Alternativa:** no traer los trabajos anteriores a una fecha; más simple, pero se perderían las estadísticas.
+- **Trade-off:** añade un estado más que hay que entender.
+
+### 47. Migraciones que recrean tablas
+**Aplicada · 2026-12-29**
+
+- **Por qué:** para cambiar una regla de una tabla, SQLite obliga a crearla otra vez. Con las relaciones vigiladas a cada paso, borrar la antigua daría error.
+- **Cómo:** `upgrade_database` usa una conexión propia sin esa vigilancia, y comprueba todas las relaciones antes de guardar. Si algo falla, no cambia nada.
+- **Trade-off:** al recrear una tabla, Alembic pierde sus reglas `CHECK` y hay que repetirlas en la migración. Un test comprueba que siguen ahí.

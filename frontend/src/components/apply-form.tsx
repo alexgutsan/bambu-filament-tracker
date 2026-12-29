@@ -7,6 +7,7 @@ import {
   type Usage,
 } from "../api";
 import { formatGrams } from "../format";
+import { ColorDot } from "./color-dot";
 import { FormDialog } from "./form-dialog";
 
 type ApplyFormProps = {
@@ -85,9 +86,20 @@ export function ApplyForm({ job, spools, onClose, onSaved }: ApplyFormProps) {
           ? "Elige de qué bobina salió cada filamento."
           : "No tienes bobinas en uso. Añade una antes de descontar."}
       </p>
+      {job.result !== "success" && (
+        <p className="rounded-2xl bg-arcilla px-4 py-3 text-sm">
+          Esta impresión no terminó. Los gramos pueden ser los de la pieza
+          entera: si gastó menos, usa «Ajustar» después de descontar.
+        </p>
+      )}
       {job.usages.map((usage) => (
         <fieldset key={usage.id} className="grid gap-2">
-          <legend className="mb-1 text-sm font-medium">{usage.filament}</legend>
+          <legend className="mb-1 text-sm font-medium">
+            <span className="flex items-center gap-2">
+              <ColorDot color={usage.color_hex} />
+              {usage.filament}, {formatGrams(usage.grams)}
+            </span>
+          </legend>
           {chosen[usage.id].map((spoolId, position) => (
             <select
               key={position}

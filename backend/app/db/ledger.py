@@ -8,7 +8,7 @@ deshace todo y nunca queda un descuento a medias.
 from datetime import date, datetime
 from decimal import Decimal
 
-from sqlalchemy import Subquery, func, select
+from sqlalchemy import Subquery, func, select, update
 from sqlalchemy.orm import Session
 
 from app.db.models import (
@@ -113,13 +113,13 @@ def register_job(
     name: str,
     finished_at: datetime,
     result: PrintResult,
-    consumptions: list[tuple[str, Consumption]],
+    consumptions: list[Consumption],
+    recover_deleted: bool = True,
 ) -> tuple[PrintJob, bool]:
     """Guarda un trabajo importado, todavía sin descontar.
 
-    `consumptions` contiene parejas (filamento, consumo). Devuelve el trabajo y
-    si es nuevo. Si ya existía, lo devuelve sin cambiar nada. Si se había
-    eliminado, vuelve a aparecer.
+    Devuelve el trabajo y si es nuevo. Si ya existía, lo devuelve sin cambiar
+    nada. Si se había eliminado, vuelve a aparecer solo con `recover_deleted`.
     """
     if not external_job_id.strip():
         raise StockError("El trabajo necesita un identificador.")
@@ -131,17 +131,16 @@ def register_job(
             PrintJob.external_job_id == external_job_id,
         )
     )
-    if existing and existing.deleted_at is None:
+    if existing and (existing.deleted_at is None or not recover_deleted):
         return existing, False
 
     usages = [
         JobUsage(
-            filament=filament,
-            print_grams=consumption.print_grams,
-            purge_grams=consumption.purge_grams,
-            waste_grams=consumption.waste_grams,
+            filament=consumption.filament,
+            color_hex=consumption.color_hex,
+            grams=consumption.grams,
         )
-        for filament, consumption in consumptions
+        for consumption in consumptions
     ]
     if existing:
         existing.deleted_at = None
@@ -167,15 +166,10 @@ def register_job(
     return job, True
 
 
-def consumption_of(usage: JobUsage) -> Consumption:
-    """Pasa una fila de la base de datos a un consumo de nuestras reglas."""
-    return Consumption(usage.print_grams, usage.purge_grams, usage.waste_grams)
-
-
 def apply_job(
     session: Session, job_id: int, spools_by_usage: dict[int, list[int]]
 ) -> None:
-    """Descuenta un trabajo pendiente o revertido.
+    """Descuenta un trabajo que no lo esté ya.
 
     `spools_by_usage` indica las bobinas de cada consumo, en el orden en que se
     usaron: {id_consumo: [id_bobina, ...]}. Lo normal es que haya una sola. Si
@@ -197,8 +191,7 @@ def _consume(
     session: Session, job: PrintJob, usage: JobUsage, spool_ids: list[int]
 ) -> None:
     """Reparte un consumo entre sus bobinas, vaciando cada una antes de seguir."""
-    consumption = consumption_of(usage)
-    missing = consumption.total
+    missing = usage.grams
 
     for spool_id in spool_ids:
         spool = _get(session, Spool, spool_id, "la bobina")
@@ -212,7 +205,7 @@ def _consume(
                 spool,
                 LedgerType.CONSUMPTION,
                 -taken,
-                f"{job.name}: {consumption}",
+                job.name,
                 job,
             )
             missing -= taken
@@ -223,6 +216,32 @@ def _consume(
             "con la que continuaste o corrige los gramos de la que elegiste.",
             usage.id,
         )
+
+
+def skip_job(session: Session, job_id: int) -> None:
+    """Marca un trabajo como ya contado: no descuenta nada de las bobinas.
+
+    Es para los trabajos anteriores al inventario. Si alguien apunta que a una
+    bobina le quedan 300 g, lo que gastaron antes ya está restado.
+    """
+    job = _get(session, PrintJob, job_id, "el trabajo")
+    if job.stock_status == StockStatus.APPLIED:
+        raise StockError("Este trabajo está descontado. Reviértelo primero.")
+    job.stock_status = StockStatus.SKIPPED
+
+
+def skip_pending_jobs(session: Session, printer_id: int) -> None:
+    """Marca como ya contados todos los trabajos sin descontar."""
+    _get(session, Printer, printer_id, "la impresora")
+    session.execute(
+        update(PrintJob)
+        .where(
+            PrintJob.printer_id == printer_id,
+            PrintJob.stock_status == StockStatus.PENDING,
+            PrintJob.deleted_at.is_(None),
+        )
+        .values(stock_status=StockStatus.SKIPPED)
+    )
 
 
 def _taken_by_job(session: Session, job: PrintJob, spool: Spool) -> Decimal:
@@ -251,7 +270,7 @@ def grams_by_job_and_spool() -> Subquery:
 
 
 def adjust_usage(
-    session: Session, usage_id: int, corrected: Consumption, reason: str
+    session: Session, usage_id: int, grams: Decimal | int | float | str, reason: str
 ) -> None:
     """Corrige un consumo ya descontado y anota solo la diferencia."""
     usage = _get(session, JobUsage, usage_id, "el consumo")
@@ -261,13 +280,13 @@ def adjust_usage(
     if not reason.strip():
         raise StockError("Indica el motivo del ajuste.")
 
-    previous = consumption_of(usage)
-    if corrected == previous:
+    corrected = to_grams(grams)
+    delta = usage.grams - corrected
+    if delta == 0:
         return  # No hay nada que corregir.
 
     # get_one admite bobinas eliminadas: sus cuentas también deben cuadrar.
     spool = session.get_one(Spool, usage.spool_id)
-    delta = previous.total - corrected.total
     # Si el consumo se repartió entre varias bobinas, la última quizá no pueda
     # absorber toda la diferencia. Es raro: pedimos rehacer el descuento.
     if delta > _taken_by_job(session, usage.job, spool):
@@ -275,19 +294,16 @@ def adjust_usage(
             f"El ajuste devuelve más de lo que salió de la bobina {_label(spool)}. "
             "Revierte el trabajo y vuelve a confirmarlo."
         )
-    # La diferencia puede ser 0 si solo cambia el reparto (de purga a desecho,
-    # por ejemplo). Se anota igualmente para que el cambio quede registrado.
     _add_entry(
         session,
         spool,
         LedgerType.ADJUSTMENT,
         delta,
-        f"{reason.strip()} (antes: {previous}; ahora: {corrected})",
+        f"{reason.strip()} (antes: {show_grams(usage.grams)}; "
+        f"ahora: {show_grams(corrected)})",
         usage.job,
     )
-    usage.print_grams = corrected.print_grams
-    usage.purge_grams = corrected.purge_grams
-    usage.waste_grams = corrected.waste_grams
+    usage.grams = corrected
 
 
 def revert_job(session: Session, job_id: int, reason: str) -> None:

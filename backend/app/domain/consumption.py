@@ -49,25 +49,13 @@ def show_grams(grams: Decimal) -> str:
 
 @dataclass(frozen=True)
 class Consumption:
-    """Gasto de un filamento en un trabajo, separado por motivo."""
+    """Gramos de un filamento que gasta un trabajo, con todo incluido."""
 
-    print_grams: Decimal
-    purge_grams: Decimal
-    waste_grams: Decimal
+    filament: str  # Por ejemplo «PLA Negro».
+    grams: Decimal
+    color_hex: str | None = None  # Por ejemplo «#1a1a1a», si se conoce.
 
     def __post_init__(self) -> None:
         # Se ejecuta al crear el objeto, así que nunca existe un consumo inválido.
         # frozen=True impide asignar con normalidad; por eso object.__setattr__.
-        for field in ("print_grams", "purge_grams", "waste_grams"):
-            object.__setattr__(self, field, to_grams(getattr(self, field)))
-
-    @property
-    def total(self) -> Decimal:
-        return self.print_grams + self.purge_grams + self.waste_grams
-
-    def __str__(self) -> str:
-        return (
-            f"impresión {show_grams(self.print_grams)}, "
-            f"purga {show_grams(self.purge_grams)}, "
-            f"desecho {show_grams(self.waste_grams)}"
-        )
+        object.__setattr__(self, "grams", to_grams(self.grams))

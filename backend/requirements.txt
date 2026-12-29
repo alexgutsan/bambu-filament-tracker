@@ -1,5 +1,7 @@
 # Lo que la aplicación necesita para funcionar.
 alembic==1.20.1
 fastapi==0.170.2
+httpx2==2.18.4
+keyring==25.7.0
 sqlalchemy==2.1.10
 uvicorn==0.58.0

@@ -4,17 +4,19 @@ from decimal import Decimal
 
 from fastapi import APIRouter
 from pydantic import BaseModel
-from sqlalchemy import func, select
+from sqlalchemy import ColumnElement, and_, func, or_, select
 
 from app.api.dependencies import SessionDep
 from app.db import ledger
 from app.db.models import JobUsage, PrintJob, Spool, StockStatus
-from app.domain.consumption import Consumption
 
 router = APIRouter(prefix="/api/summary", tags=["Resumen"])
 
 # Conviene reponer un color cuando queda esta parte de una bobina, o menos.
 RESTOCK_SHARE = Decimal("0.25")
+
+# Gris para los filamentos de los que no se sabe el color.
+UNKNOWN_COLOR = "#8b9196"
 
 
 class Summary(BaseModel):
@@ -22,9 +24,6 @@ class Summary(BaseModel):
     remaining_grams: Decimal
     initial_grams: Decimal  # Lo que tenían esas bobinas al empezar.
     job_count: int
-    print_grams: Decimal
-    purge_grams: Decimal
-    waste_grams: Decimal
     total_grams: Decimal
 
 
@@ -50,6 +49,20 @@ class ColorToRestock(BaseModel):
     job_count: int
 
 
+def spent() -> ColumnElement[bool]:
+    """Condición de los trabajos que han gastado filamento.
+
+    Los descontados cuentan aunque se eliminen sin devolver sus gramos: ya no se
+    ven en la lista, pero ese filamento se gastó.
+    """
+    return or_(
+        PrintJob.stock_status == StockStatus.APPLIED,
+        and_(
+            PrintJob.stock_status == StockStatus.SKIPPED, PrintJob.deleted_at.is_(None)
+        ),
+    )
+
+
 @router.get("")
 def get_summary(session: SessionDep) -> Summary:
     spool_count, remaining, initial = session.execute(
@@ -60,31 +73,18 @@ def get_summary(session: SessionDep) -> Summary:
         ).where(Spool.deleted_at.is_(None), Spool.is_archived.is_(False))
     ).one()
 
-    # Solo cuentan los trabajos descontados. Incluye los eliminados sin devolver
-    # sus gramos: ya no se ven en la lista, pero ese filamento se gastó.
-    applied = PrintJob.stock_status == StockStatus.APPLIED
-    job_count = session.scalar(select(func.count(PrintJob.id)).where(applied))
-    sums = session.execute(
-        select(
-            func.sum(JobUsage.print_grams),
-            func.sum(JobUsage.purge_grams),
-            func.sum(JobUsage.waste_grams),
-        )
-        .join(PrintJob)
-        .where(applied)
-    ).one()
-    # Sin filas, SUM devuelve None: lo tratamos como 0.
-    used = Consumption(*(value or Decimal(0) for value in sums))
+    job_count = session.scalar(select(func.count(PrintJob.id)).where(spent()))
+    total = session.scalar(
+        select(func.sum(JobUsage.grams)).join(PrintJob).where(spent())
+    )
 
+    # Sin filas, SUM devuelve None: lo tratamos como 0.
     return Summary(
         spool_count=spool_count,
         remaining_grams=remaining or Decimal(0),
         initial_grams=initial or Decimal(0),
         job_count=job_count,
-        print_grams=used.print_grams,
-        purge_grams=used.purge_grams,
-        waste_grams=used.waste_grams,
-        total_grams=used.total,
+        total_grams=total or Decimal(0),
     )
 
 
@@ -95,33 +95,64 @@ def rank_colors(session: SessionDep) -> list[ColorUse]:
     Cuenta también las bobinas archivadas y eliminadas: aunque ya no estén,
     dicen qué colores se usan más.
     """
+    ranking: dict[str, ColorUse] = {}
+    jobs: dict[str, set[int]] = {}
+
+    def add(key: str, material: str, name: str, hex_: str, job_id: int, grams: Decimal):
+        color = ranking.setdefault(
+            key,
+            ColorUse(
+                color_key=key,
+                material=material,
+                color_name=name,
+                color_hex=hex_,
+                job_count=0,
+                total_grams=Decimal(0),
+            ),
+        )
+        # El último añadido da el nombre y el tono que se muestran.
+        color.material, color.color_name, color.color_hex = material, name, hex_
+        color.total_grams += grams
+        # Un conjunto no repite: si un trabajo gastó dos bobinas del mismo color,
+        # cuenta una sola vez.
+        jobs.setdefault(key, set()).add(job_id)
+        color.job_count = len(jobs[key])
+
+    # Trabajos ya contados: no tienen bobina, solo el nombre del filamento.
+    skipped = session.scalars(
+        select(JobUsage)
+        .join(PrintJob)
+        .where(spent(), PrintJob.stock_status == StockStatus.SKIPPED)
+        .order_by(JobUsage.id)
+    )
+    for usage in skipped:
+        # «PLA Azul claro» se separa en «PLA» y «Azul claro».
+        material, _, name = usage.filament.partition(" ")
+        hex_ = usage.color_hex or UNKNOWN_COLOR
+        key = usage.filament.casefold()
+        add(key, material, name, hex_, usage.job_id, usage.grams)
+
+    # Trabajos descontados: van después porque los datos de la bobina, escritos
+    # por el usuario, son mejores que los de la impresora.
     uses = ledger.grams_by_job_and_spool()
     rows = session.execute(
         select(Spool, uses.c.job_id, uses.c.delta_grams)
         .join(uses, uses.c.spool_id == Spool.id)
         .order_by(Spool.id)
-    ).all()
-
-    groups: dict[str, list] = {}
-    for row in rows:
-        groups.setdefault(row.Spool.color_key, []).append(row)
-
-    ranking = []
-    for group in groups.values():
-        newest = group[-1].Spool  # Da el nombre y el tono que se muestran.
-        ranking.append(
-            ColorUse(
-                color_key=newest.color_key,
-                material=newest.material,
-                color_name=newest.color_name,
-                color_hex=newest.color_hex,
-                # Un conjunto no repite: si un trabajo gastó dos bobinas del
-                # mismo color, cuenta una sola vez.
-                job_count=len({row.job_id for row in group}),
-                total_grams=-sum(row.delta_grams for row in group),
-            )
+    )
+    for spool, job_id, delta in rows:
+        add(
+            spool.color_key,
+            spool.material,
+            spool.color_name,
+            spool.color_hex,
+            job_id,
+            -delta,
         )
-    return sorted(ranking, key=lambda c: (c.job_count, c.total_grams), reverse=True)
+
+    return sorted(
+        ranking.values(), key=lambda c: (c.job_count, c.total_grams), reverse=True
+    )
 
 
 @router.get("/restock")

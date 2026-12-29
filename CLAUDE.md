@@ -43,8 +43,11 @@ npm run build         # compilar para producción
 - Todo descuento de stock pasa por `stock_ledger` (nunca restar `remaining_grams` directo).
 - Los gramos solo cambian mediante las funciones de `backend/app/db/ledger.py`, dentro de una transacción.
 - Ingesta idempotente: `(printer_id, external_job_id)` es único en la tabla de trabajos.
-- Separar `print_grams`, `purge_grams` y `waste_grams`.
+- Un solo dato de gramos por filamento (`grams`), con la purga incluida. No separarla ni mostrarla.
+- Los tests nunca usan la cuenta de Bambu Lab ni las credenciales reales: nube simulada y almacén en memoria.
 - No guardar secretos ni credenciales en logs o código.
+- **Cuenta de Bambu Lab:** el correo, la contraseña, los códigos y el pase de acceso nunca se escriben en el repositorio, los commits, los tests, los logs, la base de datos ni el programa empaquetado. No pedirlos en el chat ni pedir la contraseña: se entra con el código del correo.
+- `.githooks/pre-commit` rechaza commits con credenciales. No saltárselo con `--no-verify`. En una copia nueva se activa con `git config core.hooksPath .githooks`.
 
 ## Flujo de trabajo
 - Explorar -> Planificar -> Implementar -> Verificar.

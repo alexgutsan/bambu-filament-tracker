@@ -1,0 +1,26 @@
+#!/bin/sh
+# Rechaza un commit si parece llevar credenciales o datos privados.
+# Git lo ejecuta solo. Se activa una vez por copia del repositorio:
+#   git config core.hooksPath .githooks
+
+# quotePath=false: sin él, los nombres con tildes o eñes no se encontrarían.
+
+# Archivos que nunca deben entrar.
+files=$(git -c core.quotePath=false diff --cached --name-only --diff-filter=d |
+  grep -iE '(^|/)\.env($|\.)|\.(db|sqlite|pem|key|token)$|(^|/)(credenciales|secretos)' |
+  grep -v '\.env\.example$')
+
+# Líneas nuevas con un pase de acceso, una clave escrita o un correo real.
+# Solo se dice en qué archivo están, para no mostrar el dato.
+suspects=$(git -c core.quotePath=false diff --cached --name-only --diff-filter=d | while IFS= read -r file; do
+  git diff --cached -U0 -- "$file" | grep '^+' | grep -v '^+++' | sed 's/^+//' |
+    grep -viE '@(example\.(com|org)|users\.noreply\.github\.com)|noreply@' |
+    grep -qiE 'eyJ[a-z0-9_-]{10,}\.[a-z0-9_-]{10,}|bearer +[a-z0-9._-]{20,}|(password|contraseña|access_?token|access_?code|refresh_?token)["'"'"']? *[:=] *["'"'"'][^"'"'"' ]{6,}["'"'"']|[a-z0-9][a-z0-9._%+-]*@[a-z0-9-]+\.[a-z]{2,}' &&
+    echo "$file"
+done)
+
+if [ -n "$files$suspects" ]; then
+  echo "COMMIT RECHAZADO: puede haber credenciales o datos privados en:"
+  printf '%s\n' "$files" "$suspects" | sort -u | sed '/^$/d; s/^/  - /'
+  exit 1
+fi

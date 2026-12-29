@@ -7,13 +7,9 @@ import pytest
 from app.domain.consumption import Consumption, StockError, to_grams
 
 
-def test_total_suma_impresion_purga_y_desecho():
-    assert Consumption(100, 3.5, 1.5).total == Decimal("105.00")
-
-
 def test_los_decimales_son_exactos():
     # Con float, 0.1 + 0.2 daría 0.30000000000000004.
-    assert Consumption(0.1, 0.2, 0).total == Decimal("0.30")
+    assert to_grams(0.1) + to_grams(0.2) == Decimal("0.30")
 
 
 def test_redondea_a_dos_decimales():
@@ -28,4 +24,4 @@ def test_rechaza_cantidades_no_validas(value):
 
 def test_rechaza_un_consumo_negativo():
     with pytest.raises(StockError):
-        Consumption(10, -1, 0)
+        Consumption("PLA Negro", -1)

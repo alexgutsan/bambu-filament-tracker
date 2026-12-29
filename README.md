@@ -12,6 +12,9 @@ py -3.13 -m venv .venv
 
 cd ..\frontend
 npm install
+
+# Activa la protección que rechaza commits con credenciales
+git config core.hooksPath .githooks
 ```
 
 ## Arrancar

@@ -26,6 +26,8 @@ type Data = {
   summary: Summary;
   colors: ColorUse[];
   restock: ColorToRestock[];
+  /** Si la cuenta de Bambu Lab está conectada. */
+  connected: boolean;
 };
 
 /** Aplicación: carga los datos y muestra la cabecera y la vista elegida. */
@@ -45,9 +47,19 @@ export function App() {
         api.getSummary(),
         api.rankColors(),
         api.listRestock(),
+        api.getBambuConnection(),
       ])
-        .then(([printers, spools, jobs, summary, colors, restock]) => {
-          setData({ printers, spools, jobs, summary, colors, restock });
+        .then(([printers, spools, jobs, summary, colors, restock, bambu]) => {
+          const { connected } = bambu;
+          setData({
+            printers,
+            spools,
+            jobs,
+            summary,
+            colors,
+            restock,
+            connected,
+          });
           setError("");
         })
         .catch((problem: Error) => setError(problem.message)),
@@ -77,7 +89,11 @@ export function App() {
               }
             />
             {/* La v1 muestra una impresora; los datos ya admiten varias. */}
-            <PrinterButton printer={data.printers[0]} onChange={reload} />
+            <PrinterButton
+              printer={data.printers[0]}
+              connected={data.connected}
+              onChange={reload}
+            />
           </>
         )}
       </header>
@@ -118,8 +134,10 @@ export function App() {
           {view === "estadisticas" && (
             <>
               <h2 className={titleStyle}>Estadísticas</h2>
-              <SummaryPanel summary={data.summary} />
-              <RestockList colors={data.restock} />
+              <div className="mt-8 mb-5 grid gap-5 md:grid-cols-[20rem_1fr]">
+                <SummaryPanel summary={data.summary} />
+                <RestockList colors={data.restock} />
+              </div>
               <ColorRanking colors={data.colors} />
             </>
           )}
@@ -128,6 +146,7 @@ export function App() {
               jobs={data.jobs}
               spools={data.spools}
               printer={data.printers[0]}
+              connected={data.connected}
               onChange={reload}
             />
           )}

@@ -40,9 +40,8 @@ export type Movement = {
 export type Usage = {
   id: number;
   filament: string;
-  print_grams: string;
-  purge_grams: string;
-  waste_grams: string;
+  color_hex: string | null;
+  grams: string;
 };
 
 export type Job = {
@@ -50,7 +49,7 @@ export type Job = {
   name: string;
   finished_at: string;
   result: "success" | "failed" | "cancelled";
-  stock_status: "pending" | "applied" | "reverted";
+  stock_status: "pending" | "applied" | "reverted" | "skipped";
   total_grams: string;
   usages: Usage[];
   /** Lo que tiene descontado ahora mismo de cada bobina. */
@@ -62,9 +61,6 @@ export type Summary = {
   remaining_grams: string;
   initial_grams: string;
   job_count: number;
-  print_grams: string;
-  purge_grams: string;
-  waste_grams: string;
   total_grams: string;
 };
 
@@ -88,12 +84,8 @@ export type ColorToRestock = {
   job_count: number;
 };
 
-export type Adjustment = {
-  print_grams: string;
-  purge_grams: string;
-  waste_grams: string;
-  reason: string;
-};
+/** Resultado de traer trabajos, de un archivo o de la nube. */
+export type ImportResult = { created: number; already_imported: number };
 
 /** Error de Python: a las bobinas elegidas les faltan gramos. */
 export class MissingGramsError extends Error {
@@ -151,6 +143,13 @@ export const api = {
   updatePrinter: (id: number, data: { name: string; model: string }) =>
     request<Printer>(`/printers/${id}`, "PUT", data),
 
+  getBambuConnection: () => request<{ connected: boolean }>("/bambu"),
+  sendBambuCode: (email: string) =>
+    request<void>("/bambu/code", "POST", { email }),
+  connectBambu: (email: string, code: string) =>
+    request<void>("/bambu/login", "POST", { email, code }),
+  disconnectBambu: () => request<void>("/bambu", "DELETE"),
+
   listSpools: () => request<Spool[]>("/spools"),
   createSpool: (data: SpoolDetails) => request<void>("/spools", "POST", data),
   updateSpool: (id: number, data: SpoolDetails) =>
@@ -171,11 +170,17 @@ export const api = {
 
   listJobs: () => request<Job[]>("/jobs"),
   importJobs: (printerId: number, content: string) =>
-    request<{ created: number; already_imported: number }>(
-      `/printers/${printerId}/import`,
+    request<ImportResult>(`/printers/${printerId}/import`, "POST", {
+      content,
+    }),
+  importCloudJobs: (printerId: number) =>
+    request<ImportResult & { left_out: number }>(
+      `/printers/${printerId}/import-cloud`,
       "POST",
-      { content },
     ),
+  skipJob: (id: number) => request<void>(`/jobs/${id}/skip`, "POST"),
+  skipPendingJobs: (printerId: number) =>
+    request<void>(`/printers/${printerId}/skip-pending`, "POST"),
   applyJob: (id: number, spoolsByUsage: Record<number, number[]>) =>
     request<void>(`/jobs/${id}/apply`, "POST", {
       spools_by_usage: spoolsByUsage,
@@ -184,6 +189,6 @@ export const api = {
     request<void>(`/jobs/${id}/revert`, "POST", { reason }),
   deleteJob: (id: number, returnGrams: boolean) =>
     request<void>(`/jobs/${id}?return_grams=${returnGrams}`, "DELETE"),
-  adjustUsage: (id: number, data: Adjustment) =>
+  adjustUsage: (id: number, data: { grams: string; reason: string }) =>
     request<void>(`/usages/${id}/adjustments`, "POST", data),
 };
