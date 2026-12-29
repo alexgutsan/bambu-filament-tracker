@@ -15,6 +15,15 @@ class NotFoundError(StockError):
     """Se ha pedido algo que no existe."""
 
 
+class MissingGramsError(StockError):
+    """Las bobinas elegidas no tienen gramos suficientes para un consumo."""
+
+    def __init__(self, message: str, usage_id: int) -> None:
+        super().__init__(message)
+        # La interfaz lo usa para saber en qué filamento pedir otra bobina.
+        self.usage_id = usage_id
+
+
 def to_grams(value: Decimal | int | float | str) -> Decimal:
     """Convierte un valor a gramos con dos decimales y rechaza los negativos.
 
@@ -31,6 +40,11 @@ def to_grams(value: Decimal | int | float | str) -> Decimal:
     if grams < 0:
         raise StockError("Los gramos no pueden ser negativos.")
     return grams
+
+
+def show_grams(grams: Decimal) -> str:
+    """Texto para los mensajes, con coma decimal: «24,65 g»."""
+    return f"{grams:.2f} g".replace(".", ",")
 
 
 @dataclass(frozen=True)
@@ -53,7 +67,7 @@ class Consumption:
 
     def __str__(self) -> str:
         return (
-            f"impresión {self.print_grams} g, "
-            f"purga {self.purge_grams} g, "
-            f"desecho {self.waste_grams} g"
+            f"impresión {show_grams(self.print_grams)}, "
+            f"purga {show_grams(self.purge_grams)}, "
+            f"desecho {show_grams(self.waste_grams)}"
         )

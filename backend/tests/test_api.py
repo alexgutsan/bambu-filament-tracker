@@ -1,9 +1,6 @@
 """Tests de las rutas: prueban la petición completa, como hace la interfaz."""
 
 import pytest
-from fastapi.testclient import TestClient
-
-from app.main import app
 
 SPOOL = {
     "material": "PLA",
@@ -13,20 +10,13 @@ SPOOL = {
     "store": "Tienda oficial",
     "purchase_date": "2026-12-01",
     "price": "19.99",
+    "initial_grams": "1000.00",
 }
 
 
 @pytest.fixture
-def client(tmp_path, monkeypatch):
-    """Aplicación arrancada con una base de datos temporal."""
-    monkeypatch.setenv("BAMBU_TRACKER_DB", str(tmp_path / "test.db"))
-    with TestClient(app) as client:
-        yield client
-
-
-@pytest.fixture
 def spool(client) -> dict:
-    response = client.post("/api/spools", json=SPOOL | {"initial_grams": "1000"})
+    response = client.post("/api/spools", json=SPOOL)
     assert response.status_code == 201
     return response.json()
 
@@ -52,7 +42,6 @@ def test_configurar_y_editar_la_impresora(client):
 def test_crear_una_bobina_guarda_todos_sus_datos(client, spool):
     expected = SPOOL | {
         "id": spool["id"],
-        "initial_grams": "1000.00",
         "remaining_grams": "1000.00",
         "is_archived": False,
     }
@@ -72,13 +61,13 @@ def test_crear_una_bobina_guarda_todos_sus_datos(client, spool):
     ],
 )
 def test_rechaza_datos_no_validos(client, change):
-    response = client.post("/api/spools", json=SPOOL | {"initial_grams": 1000} | change)
+    response = client.post("/api/spools", json=SPOOL | change)
 
     assert response.status_code == 422
     assert client.get("/api/spools").json() == []
 
 
-def test_editar_una_bobina_no_cambia_sus_gramos(client, spool):
+def test_editar_el_color_no_cambia_los_gramos(client, spool):
     # Aunque alguien envíe remaining_grams, se ignora: solo cambia con movimientos.
     data = SPOOL | {"color_name": "Rojo", "store": None, "remaining_grams": 5}
 
@@ -118,6 +107,8 @@ def test_archivar_y_recuperar(client, spool):
         ("PUT", "/api/spools/99/archived", {"is_archived": True}),
         ("POST", "/api/spools/99/corrections", {"actual_grams": 1, "reason": "X"}),
         ("GET", "/api/spools/99/ledger", None),
+        ("DELETE", "/api/spools/99", None),
+        ("DELETE", "/api/jobs/99?return_grams=true", None),
     ],
 )
 def test_lo_que_no_existe_devuelve_404(client, method, path, body):
@@ -125,3 +116,31 @@ def test_lo_que_no_existe_devuelve_404(client, method, path, body):
 
     assert response.status_code == 404
     assert "existe" in response.json()["detail"]
+
+
+def test_cambiar_los_gramos_iniciales_cambia_tambien_los_que_quedan(client, spool):
+    url = f"/api/spools/{spool['id']}"
+    client.post(f"{url}/corrections", json={"actual_grams": 600, "reason": "Pesada"})
+
+    updated = client.put(url, json=SPOOL | {"initial_grams": 750}).json()
+
+    assert (updated["initial_grams"], updated["remaining_grams"]) == (
+        "750.00",
+        "350.00",
+    )
+    [last, *_] = client.get(f"{url}/ledger").json()
+    assert last["delta_grams"] == "-250.00"
+
+    # Se habían gastado 400 g: no pudo empezar con menos.
+    refused = client.put(url, json=SPOOL | {"initial_grams": 300})
+    assert refused.status_code == 409
+
+
+def test_eliminar_una_bobina(client, spool):
+    url = f"/api/spools/{spool['id']}"
+
+    assert client.delete(url, params={"reason": "Humedad"}).status_code == 204
+
+    assert client.get("/api/spools").json() == []
+    assert client.put(url, json=SPOOL).status_code == 404
+    assert client.delete(url).status_code == 404

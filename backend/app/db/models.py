@@ -100,6 +100,8 @@ class Spool(Base):
     # Solo lo modifica app/db/ledger.py, junto con su movimiento.
     remaining_grams: Mapped[Decimal] = mapped_column(TwoDecimals)
     is_archived: Mapped[bool] = mapped_column(default=False)
+    # Con fecha, la bobina está eliminada: no se muestra, pero conserva su historial.
+    deleted_at: Mapped[datetime | None] = mapped_column(UtcDateTime)
     created_at: Mapped[datetime] = mapped_column(UtcDateTime, default=now)
 
 
@@ -121,10 +123,14 @@ class PrintJob(Base):
     stock_status: Mapped[StockStatus] = mapped_column(
         text_enum(StockStatus), default=StockStatus.PENDING
     )
+    # Con fecha, el trabajo está eliminado, igual que en las bobinas.
+    deleted_at: Mapped[datetime | None] = mapped_column(UtcDateTime)
     created_at: Mapped[datetime] = mapped_column(UtcDateTime, default=now)
 
     usages: Mapped[list["JobUsage"]] = relationship(
-        back_populates="job", order_by="JobUsage.id"
+        back_populates="job",
+        order_by="JobUsage.id",
+        cascade="all, delete-orphan",  # Un consumo no existe sin su trabajo.
     )
 
 

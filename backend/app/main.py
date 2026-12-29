@@ -8,9 +8,9 @@ from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 
-from app.api import printers, spools
+from app.api import jobs, printers, spools
 from app.db.database import create_db_engine, database_path, upgrade_database
-from app.domain.consumption import NotFoundError, StockError
+from app.domain.consumption import MissingGramsError, NotFoundError, StockError
 
 
 @asynccontextmanager
@@ -26,13 +26,17 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
 app = FastAPI(title="Bambu Tracker", lifespan=lifespan)
 app.include_router(printers.router)
 app.include_router(spools.router)
+app.include_router(jobs.router)
 
 
 @app.exception_handler(StockError)
 def show_stock_error(_request: Request, error: StockError) -> JSONResponse:
     """Convierte los errores de nuestras reglas en una respuesta con su mensaje."""
     status = 404 if isinstance(error, NotFoundError) else 409
-    return JSONResponse({"detail": str(error)}, status_code=status)
+    body: dict[str, str | int] = {"detail": str(error)}
+    if isinstance(error, MissingGramsError):
+        body["usage_id"] = error.usage_id
+    return JSONResponse(body, status_code=status)
 
 
 class Health(BaseModel):

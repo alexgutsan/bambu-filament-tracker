@@ -28,12 +28,10 @@ export function SpoolForm({ spool, onClose, onSaved }: SpoolFormProps) {
           store: field("store") || null,
           purchase_date: field("purchase_date") || null,
           price: field("price") || null,
+          initial_grams: field("initial_grams"),
         };
         if (spool) await api.updateSpool(spool.id, details);
-        else {
-          const initial_grams = field("initial_grams");
-          await api.createSpool({ ...details, initial_grams });
-        }
+        else await api.createSpool(details);
         await onSaved();
       }}
     >
@@ -72,20 +70,22 @@ export function SpoolForm({ spool, onClose, onSaved }: SpoolFormProps) {
           type="color"
           defaultValue={spool?.color_hex ?? "#1a1a1a"}
         />
-        {!spool && (
-          <Field
-            label="Gramos de filamento"
-            name="initial_grams"
-            type="number"
-            min="0.01"
-            max="100000"
-            step="0.01"
-            defaultValue="1000"
-            hint="Sin contar el peso del carrete."
-            required
-            className="sm:col-span-2"
-          />
-        )}
+        <Field
+          label={spool ? "Gramos iniciales" : "Gramos de filamento"}
+          name="initial_grams"
+          type="number"
+          min="0.01"
+          max="100000"
+          step="0.01"
+          defaultValue={spool?.initial_grams ?? "1000"}
+          hint={
+            spool
+              ? "Si los cambias, lo que queda variará en la misma cantidad."
+              : "Sin contar el peso del carrete."
+          }
+          required
+          className="sm:col-span-2"
+        />
         <Field
           label="Tienda (opcional)"
           name="store"

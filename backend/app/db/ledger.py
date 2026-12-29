@@ -20,14 +20,22 @@ from app.db.models import (
     PrintResult,
     Spool,
     StockStatus,
+    now,
 )
-from app.domain.consumption import Consumption, NotFoundError, StockError, to_grams
+from app.domain.consumption import (
+    Consumption,
+    MissingGramsError,
+    NotFoundError,
+    StockError,
+    show_grams,
+    to_grams,
+)
 
 
 def _get[T](session: Session, model: type[T], id_: int, label: str) -> T:
-    """Busca una fila por su id y da un error claro si no existe."""
+    """Busca una fila por su id y da un error claro si no existe o se eliminó."""
     row = session.get(model, id_)
-    if row is None:
+    if row is None or getattr(row, "deleted_at", None):
         raise NotFoundError(f"No existe {label} con id {id_}.")
     return row
 
@@ -48,7 +56,8 @@ def _add_entry(
     """Anota un movimiento y actualiza la bobina: siempre las dos cosas juntas."""
     if spool.remaining_grams + delta < 0:
         raise StockError(
-            f"A la bobina {_label(spool)} solo le quedan {spool.remaining_grams} g."
+            f"A la bobina {_label(spool)} solo le quedan "
+            f"{show_grams(spool.remaining_grams)}."
         )
     session.add(
         LedgerEntry(
@@ -109,7 +118,8 @@ def register_job(
     """Guarda un trabajo importado, todavía sin descontar.
 
     `consumptions` contiene parejas (filamento, consumo). Devuelve el trabajo y
-    si es nuevo. Si ya existía, lo devuelve sin cambiar nada.
+    si es nuevo. Si ya existía, lo devuelve sin cambiar nada. Si se había
+    eliminado, vuelve a aparecer.
     """
     if not external_job_id.strip():
         raise StockError("El trabajo necesita un identificador.")
@@ -121,8 +131,27 @@ def register_job(
             PrintJob.external_job_id == external_job_id,
         )
     )
-    if existing:
+    if existing and existing.deleted_at is None:
         return existing, False
+
+    usages = [
+        JobUsage(
+            filament=filament,
+            print_grams=consumption.print_grams,
+            purge_grams=consumption.purge_grams,
+            waste_grams=consumption.waste_grams,
+        )
+        for filament, consumption in consumptions
+    ]
+    if existing:
+        existing.deleted_at = None
+        # Si seguía descontado, se deja igual para no descontarlo dos veces.
+        # Si no, empieza de cero con los datos del archivo.
+        if existing.stock_status != StockStatus.APPLIED:
+            existing.stock_status = StockStatus.PENDING
+            existing.usages = usages
+        session.flush()
+        return existing, True
 
     job = PrintJob(
         printer_id=printer_id,
@@ -131,22 +160,15 @@ def register_job(
         finished_at=finished_at,
         result=result,
         stock_status=StockStatus.PENDING,
-        usages=[
-            JobUsage(
-                filament=filament,
-                print_grams=consumption.print_grams,
-                purge_grams=consumption.purge_grams,
-                waste_grams=consumption.waste_grams,
-            )
-            for filament, consumption in consumptions
-        ],
+        usages=usages,
     )
     session.add(job)
     session.flush()
     return job, True
 
 
-def _consumption_of(usage: JobUsage) -> Consumption:
+def consumption_of(usage: JobUsage) -> Consumption:
+    """Pasa una fila de la base de datos a un consumo de nuestras reglas."""
     return Consumption(usage.print_grams, usage.purge_grams, usage.waste_grams)
 
 
@@ -175,7 +197,7 @@ def _consume(
     session: Session, job: PrintJob, usage: JobUsage, spool_ids: list[int]
 ) -> None:
     """Reparte un consumo entre sus bobinas, vaciando cada una antes de seguir."""
-    consumption = _consumption_of(usage)
+    consumption = consumption_of(usage)
     missing = consumption.total
 
     for spool_id in spool_ids:
@@ -196,9 +218,10 @@ def _consume(
             missing -= taken
 
     if missing > 0:
-        raise StockError(
-            f"Faltan {missing} g para «{usage.filament}». Añade la bobina con la "
-            "que continuaste o corrige los gramos de la que elegiste."
+        raise MissingGramsError(
+            f"Faltan {show_grams(missing)} para «{usage.filament}». Añade la bobina "
+            "con la que continuaste o corrige los gramos de la que elegiste.",
+            usage.id,
         )
 
 
@@ -217,16 +240,18 @@ def adjust_usage(
 ) -> None:
     """Corrige un consumo ya descontado y anota solo la diferencia."""
     usage = _get(session, JobUsage, usage_id, "el consumo")
+    _get(session, PrintJob, usage.job_id, "el trabajo")  # Rechaza los eliminados.
     if usage.job.stock_status != StockStatus.APPLIED:
         raise StockError("Solo se puede ajustar un trabajo que esté descontado.")
     if not reason.strip():
         raise StockError("Indica el motivo del ajuste.")
 
-    previous = _consumption_of(usage)
+    previous = consumption_of(usage)
     if corrected == previous:
         return  # No hay nada que corregir.
 
-    spool = _get(session, Spool, usage.spool_id, "la bobina")
+    # get_one admite bobinas eliminadas: sus cuentas también deben cuadrar.
+    spool = session.get_one(Spool, usage.spool_id)
     delta = previous.total - corrected.total
     # Si el consumo se repartió entre varias bobinas, la última quizá no pueda
     # absorber toda la diferencia. Es raro: pedimos rehacer el descuento.
@@ -267,7 +292,7 @@ def revert_job(session: Session, job_id: int, reason: str) -> None:
     for spool_id, total in totals:
         # Una bobina usada en un descuento anterior ya revertido suma 0.
         if total != 0:
-            spool = _get(session, Spool, spool_id, "la bobina")
+            spool = session.get_one(Spool, spool_id)  # También si se eliminó.
             _add_entry(session, spool, LedgerType.REVERSAL, -total, reason.strip(), job)
     job.stock_status = StockStatus.REVERTED
 
@@ -285,3 +310,47 @@ def correct_spool(
     if delta != 0:
         _add_entry(session, spool, LedgerType.ADJUSTMENT, delta, reason.strip())
     return spool
+
+
+def change_initial_grams(
+    session: Session, spool: Spool, initial_grams: Decimal | int | str
+) -> None:
+    """Corrige los gramos con los que empezó una bobina.
+
+    Lo que queda cambia en la misma cantidad: si eran 750 g y no 1000 g, había
+    250 g de menos desde el principio.
+    """
+    grams = to_grams(initial_grams)
+    if grams == 0:
+        raise StockError("Una bobina debe empezar con más de 0 g.")
+
+    delta = grams - spool.initial_grams
+    if delta != 0:
+        note = (
+            f"Gramos iniciales corregidos: de {show_grams(spool.initial_grams)} "
+            f"a {show_grams(grams)}"
+        )
+        _add_entry(session, spool, LedgerType.ADJUSTMENT, delta, note)
+        spool.initial_grams = grams
+
+
+def delete_spool(session: Session, spool_id: int, reason: str = "") -> None:
+    """Elimina una bobina y da de baja lo que le quedaba.
+
+    Sigue en la base de datos, oculta, porque los trabajos que la usaron y sus
+    movimientos la necesitan.
+    """
+    spool = _get(session, Spool, spool_id, "la bobina")
+    note = "Bobina eliminada"
+    if reason.strip():
+        note += f": {reason.strip()}"
+    _add_entry(session, spool, LedgerType.ADJUSTMENT, -spool.remaining_grams, note)
+    spool.deleted_at = now()
+
+
+def delete_job(session: Session, job_id: int, return_grams: bool) -> None:
+    """Elimina un trabajo. Si estaba descontado, puede devolver antes sus gramos."""
+    job = _get(session, PrintJob, job_id, "el trabajo")
+    if return_grams and job.stock_status == StockStatus.APPLIED:
+        revert_job(session, job_id, f"Trabajo eliminado: {job.name}")
+    job.deleted_at = now()

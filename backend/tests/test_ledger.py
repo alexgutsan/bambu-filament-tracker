@@ -258,7 +258,7 @@ def test_si_no_hay_gramos_suficientes_no_descuenta_nada(session, scenario):
     small = new_spool(session, grams=40)
     session.commit()
 
-    with pytest.raises(StockError, match="Faltan 65.00 g para «PLA negro»"):
+    with pytest.raises(StockError, match="Faltan 65,00 g para «PLA negro»"):
         apply(session, job, small, red)
     session.rollback()
 
@@ -270,7 +270,7 @@ def test_un_ajuste_tampoco_deja_la_bobina_en_negativo(session, scenario):
     black, red, job = scenario
     apply(session, job, black, red)
 
-    with pytest.raises(StockError, match="solo le quedan 895.00 g"):
+    with pytest.raises(StockError, match="solo le quedan 895,00 g"):
         ledger.adjust_usage(session, job.usages[0].id, Consumption(2000, 0, 0), "Error")
 
 
@@ -397,3 +397,15 @@ def test_rechaza_correcciones_no_validas(session, scenario, grams, reason):
 def test_los_movimientos_no_se_modifican_ni_se_borran(session, scenario, sql):
     with pytest.raises(IntegrityError, match="solo admite movimientos nuevos"):
         session.execute(text(sql))
+
+
+def test_eliminar_una_bobina_da_de_baja_lo_que_quedaba(session, scenario):
+    black, _, _ = scenario
+
+    ledger.delete_spool(session, black.id, "Humedad")
+    session.commit()
+
+    assert black.remaining_grams == 0
+    [entry] = entries(session, LedgerType.ADJUSTMENT)
+    assert (entry.delta_grams, entry.note) == (-1000, "Bobina eliminada: Humedad")
+    assert_ledger_matches(session)

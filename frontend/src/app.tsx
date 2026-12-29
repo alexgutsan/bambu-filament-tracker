@@ -1,14 +1,15 @@
 import { useCallback, useEffect, useState } from "react";
-import { api, type Printer, type Spool } from "./api";
+import { api, type Job, type Printer, type Spool } from "./api";
+import { JobsSection } from "./components/jobs-section";
 import { PrinterPanel } from "./components/printer-panel";
 import { SpoolCard } from "./components/spool-card";
 import { SpoolForm } from "./components/spool-form";
 import { SpoolGraphic } from "./components/spool-graphic";
 import { buttonStyles } from "./styles";
 
-type Data = { printers: Printer[]; spools: Spool[] };
+type Data = { printers: Printer[]; spools: Spool[]; jobs: Job[] };
 
-/** Página principal: impresora y bobinas. */
+/** Página principal: impresora, bobinas y trabajos. */
 export function App() {
   const [data, setData] = useState<Data>(); // undefined mientras carga
   const [error, setError] = useState("");
@@ -19,9 +20,9 @@ export function App() {
   // siempre muestra lo que hay de verdad en la base de datos.
   const reload = useCallback(
     () =>
-      Promise.all([api.listPrinters(), api.listSpools()])
-        .then(([printers, spools]) => {
-          setData({ printers, spools });
+      Promise.all([api.listPrinters(), api.listSpools(), api.listJobs()])
+        .then(([printers, spools, jobs]) => {
+          setData({ printers, spools, jobs });
           setError("");
         })
         .catch((problem: Error) => setError(problem.message)),
@@ -107,6 +108,13 @@ export function App() {
               </div>
             )}
           </section>
+
+          <JobsSection
+            jobs={data.jobs}
+            spools={data.spools}
+            printer={data.printers[0]}
+            onChange={reload}
+          />
         </>
       )}
 

@@ -5,6 +5,8 @@ import { Dialog } from "./dialog";
 type FormDialogProps = {
   title: string;
   submitLabel: string;
+  /** Botón rojo, para acciones que no se pueden deshacer. */
+  danger?: boolean;
   /** Recibe una función que da el texto de cada campo por su nombre. */
   onSubmit: (field: (name: string) => string) => Promise<void>;
   onClose: () => void;
@@ -15,6 +17,7 @@ type FormDialogProps = {
 export function FormDialog({
   title,
   submitLabel,
+  danger = false,
   onSubmit,
   onClose,
   children,
@@ -55,7 +58,10 @@ export function FormDialog({
             Cancelar
           </button>
           {/* Desactivado al guardar: un doble clic no crea dos bobinas. */}
-          <button disabled={saving} className={buttonStyles.primary}>
+          <button
+            disabled={saving}
+            className={danger ? buttonStyles.danger : buttonStyles.primary}
+          >
             {saving ? "Guardando…" : submitLabel}
           </button>
         </div>

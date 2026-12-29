@@ -1,0 +1,32 @@
+{
+  "jobs": [
+    {
+      "id": "ejemplo-001",
+      "name": "Maceta bicolor",
+      "finished_at": "2026-12-26T18:30:00+01:00",
+      "result": "success",
+      "filaments": [
+        { "name": "PLA Negro", "print_grams": 100, "purge_grams": 0, "waste_grams": 5 },
+        { "name": "PLA Rojo", "print_grams": 50, "purge_grams": 0, "waste_grams": 7 }
+      ]
+    },
+    {
+      "id": "ejemplo-002",
+      "name": "Soporte de auriculares",
+      "finished_at": "2026-12-27T11:05:00+01:00",
+      "result": "failed",
+      "filaments": [
+        { "name": "PLA Negro", "print_grams": 0, "purge_grams": 1.2, "waste_grams": 38.45 }
+      ]
+    },
+    {
+      "id": "ejemplo-003",
+      "name": "Casco grande (gasta casi una bobina)",
+      "finished_at": "2026-12-28T21:40:00+01:00",
+      "result": "success",
+      "filaments": [
+        { "name": "PLA Negro", "print_grams": 870, "purge_grams": 12.5, "waste_grams": 0 }
+      ]
+    }
+  ]
+}

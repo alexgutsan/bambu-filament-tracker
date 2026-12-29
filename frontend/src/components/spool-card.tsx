@@ -3,6 +3,7 @@ import { api, type Spool } from "../api";
 import { formatDay, formatGrams, formatPrice } from "../format";
 import { buttonStyles } from "../styles";
 import { CorrectionForm } from "./correction-form";
+import { DeleteSpoolForm } from "./delete-spool-form";
 import { HistoryDialog } from "./history-dialog";
 import { SpoolForm } from "./spool-form";
 import { SpoolGraphic } from "./spool-graphic";
@@ -12,7 +13,9 @@ type SpoolCardProps = { spool: Spool; onChange: () => Promise<void> };
 /** Tarjeta de una bobina con sus datos y acciones. */
 export function SpoolCard({ spool, onChange }: SpoolCardProps) {
   // Qué ventana está abierta; null si no hay ninguna.
-  const [open, setOpen] = useState<"edit" | "correct" | "history" | null>(null);
+  const [open, setOpen] = useState<
+    "edit" | "correct" | "history" | "delete" | null
+  >(null);
   const [error, setError] = useState("");
   const close = () => setOpen(null);
 
@@ -94,6 +97,12 @@ export function SpoolCard({ spool, onChange }: SpoolCardProps) {
         <button onClick={toggleArchived} className={buttonStyles.text}>
           {spool.is_archived ? "Recuperar" : "Archivar"}
         </button>
+        <button
+          onClick={() => setOpen("delete")}
+          className={buttonStyles.textDanger}
+        >
+          Eliminar
+        </button>
       </div>
 
       {open === "edit" && (
@@ -101,6 +110,9 @@ export function SpoolCard({ spool, onChange }: SpoolCardProps) {
       )}
       {open === "correct" && (
         <CorrectionForm spool={spool} onClose={close} onSaved={onChange} />
+      )}
+      {open === "delete" && (
+        <DeleteSpoolForm spool={spool} onClose={close} onSaved={onChange} />
       )}
       {open === "history" && <HistoryDialog spool={spool} onClose={close} />}
     </article>

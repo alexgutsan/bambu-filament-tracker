@@ -16,11 +16,11 @@ export type SpoolDetails = {
   store: string | null;
   purchase_date: string | null;
   price: string | null;
+  initial_grams: string;
 };
 
 export type Spool = SpoolDetails & {
   id: number;
-  initial_grams: string;
   remaining_grams: string;
   is_archived: boolean;
 };
@@ -32,6 +32,43 @@ export type Movement = {
   note: string;
   created_at: string;
 };
+
+export type Usage = {
+  id: number;
+  filament: string;
+  print_grams: string;
+  purge_grams: string;
+  waste_grams: string;
+};
+
+export type Job = {
+  id: number;
+  name: string;
+  finished_at: string;
+  result: "success" | "failed" | "cancelled";
+  stock_status: "pending" | "applied" | "reverted";
+  total_grams: string;
+  usages: Usage[];
+  /** Lo que tiene descontado ahora mismo de cada bobina. */
+  taken: { spool_name: string; grams: string }[];
+};
+
+export type Adjustment = {
+  print_grams: string;
+  purge_grams: string;
+  waste_grams: string;
+  reason: string;
+};
+
+/** Error de Python: a las bobinas elegidas les faltan gramos. */
+export class MissingGramsError extends Error {
+  usageId: number;
+
+  constructor(message: string, usageId: number) {
+    super(message);
+    this.usageId = usageId;
+  }
+}
 
 /** Envía una petición y devuelve la respuesta, o un error con texto legible. */
 async function request<T>(
@@ -49,11 +86,16 @@ async function request<T>(
   } catch {
     throw new Error("No hay conexión con la aplicación.");
   }
+  // 204 significa «hecho» sin contenido, así que no hay nada que leer.
+  if (response.status === 204) return undefined as T;
   if (response.ok) return response.json();
 
   // Nuestras reglas devuelven { detail: "mensaje" }. Un 422 es un dato con
   // formato incorrecto; el resto son fallos inesperados o el servidor parado.
   const error = await response.json().catch(() => null);
+  if (typeof error?.usage_id === "number") {
+    throw new MissingGramsError(error.detail, error.usage_id);
+  }
   if (typeof error?.detail === "string") throw new Error(error.detail);
   if (response.status === 422) {
     throw new Error("Hay algún dato no válido. Revisa el formulario.");
@@ -71,8 +113,7 @@ export const api = {
     request<Printer>(`/printers/${id}`, "PUT", data),
 
   listSpools: () => request<Spool[]>("/spools"),
-  createSpool: (data: SpoolDetails & { initial_grams: string }) =>
-    request<Spool>("/spools", "POST", data),
+  createSpool: (data: SpoolDetails) => request<Spool>("/spools", "POST", data),
   updateSpool: (id: number, data: SpoolDetails) =>
     request<Spool>(`/spools/${id}`, "PUT", data),
   setArchived: (id: number, isArchived: boolean) =>
@@ -81,5 +122,29 @@ export const api = {
     }),
   correctGrams: (id: number, data: { actual_grams: string; reason: string }) =>
     request<Spool>(`/spools/${id}/corrections`, "POST", data),
+  deleteSpool: (id: number, reason: string) =>
+    // encodeURIComponent permite tildes, espacios y símbolos en la dirección.
+    request<void>(
+      `/spools/${id}?reason=${encodeURIComponent(reason)}`,
+      "DELETE",
+    ),
   listMovements: (id: number) => request<Movement[]>(`/spools/${id}/ledger`),
+
+  listJobs: () => request<Job[]>("/jobs"),
+  importJobs: (printerId: number, content: string) =>
+    request<{ created: number; already_imported: number }>(
+      `/printers/${printerId}/import`,
+      "POST",
+      { content },
+    ),
+  applyJob: (id: number, spoolsByUsage: Record<number, number[]>) =>
+    request<void>(`/jobs/${id}/apply`, "POST", {
+      spools_by_usage: spoolsByUsage,
+    }),
+  revertJob: (id: number, reason: string) =>
+    request<void>(`/jobs/${id}/revert`, "POST", { reason }),
+  deleteJob: (id: number, returnGrams: boolean) =>
+    request<void>(`/jobs/${id}?return_grams=${returnGrams}`, "DELETE"),
+  adjustUsage: (id: number, data: Adjustment) =>
+    request<void>(`/usages/${id}/adjustments`, "POST", data),
 };

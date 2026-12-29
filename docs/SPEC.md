@@ -8,7 +8,8 @@ Aplicación web local para monitorizar el consumo de filamento en una impresora 
   - Configurar una impresora (ej. `P2S`, nombre, modo de conexión, estado).
   - Dejar `printer_id` en todas las tablas relevantes para soportar multi-impresora en v2 sin rehacer la base de datos.
 - **Inventario de bobinas (stock):**
-  - Alta, edición, consulta y baja/archivado de bobinas.
+  - Alta, edición, consulta, archivado y eliminación de bobinas.
+  - El usuario puede cambiar su inventario en cualquier momento: corregir gramos, eliminar una bobina (por ejemplo, si la tira) o eliminar trabajos.
   - Campos mínimos: material (PLA, PETG, ABS, etc.), color (nombre + HEX), marca, tienda, fecha de compra, precio de compra, gramos iniciales, gramos restantes y estado.
 - **Conexión e historial de impresiones:**
   - Conector aislado (`PrinterConnector`) que permita:
@@ -34,6 +35,8 @@ Aplicación web local para monitorizar el consumo de filamento en una impresora 
 ## 4. Reglas de negocio y auditoría
 - Nunca restar `remaining_grams` directamente en la tabla de bobinas sin insertar un movimiento en `stock_ledger`.
 - Todo el stock sale de los movimientos: los gramos iniciales también son uno. Un movimiento no se modifica ni se borra.
+- Eliminar una bobina o un trabajo lo oculta de la aplicación, pero conserva sus movimientos. Al eliminar un trabajo descontado, el usuario elige si los gramos vuelven a las bobinas.
+- Reimportar un trabajo eliminado lo recupera. Si seguía descontado, no se descuenta otra vez.
 - Una bobina nunca queda en negativo. Si no tiene gramos suficientes, no se descuenta nada y el usuario elige: añadir la bobina con la que continuó la impresión o corregir los gramos de la primera.
 - Si un filamento usa varias bobinas, se vacían en el orden indicado y cada una tiene su movimiento.
 - Un trabajo revertido se puede volver a descontar, por ejemplo con otra bobina, pero solo si el usuario lo confirma.
