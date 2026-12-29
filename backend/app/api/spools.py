@@ -6,7 +6,7 @@ from typing import Annotated
 
 from fastapi import APIRouter, Query
 from pydantic import BaseModel, ConfigDict, Field
-from sqlalchemy import select
+from sqlalchemy import func, select
 
 from app.api.dependencies import Grams, SessionDep, Text
 from app.db import ledger
@@ -37,6 +37,10 @@ class SpoolRead(SpoolDetails):
     is_archived: bool
 
 
+class SpoolInList(SpoolRead):
+    job_count: int  # En cuántos trabajos descontados ha participado.
+
+
 class Correction(BaseModel):
     actual_grams: Grams
     reason: Text
@@ -63,12 +67,22 @@ def find_spool(session: SessionDep, spool_id: int) -> Spool:
     return spool
 
 
-@router.get("", response_model=list[SpoolRead])
-def list_spools(session: SessionDep):
+@router.get("")
+def list_spools(session: SessionDep) -> list[SpoolInList]:
     """Bobinas en uso y archivadas, las más nuevas primero."""
-    return session.scalars(
-        select(Spool).where(Spool.deleted_at.is_(None)).order_by(Spool.id.desc())
-    ).all()
+    uses = ledger.grams_by_job_and_spool()
+    rows = session.execute(
+        select(Spool, func.count(uses.c.job_id))
+        # outerjoin conserva las bobinas sin trabajos, con un recuento de 0.
+        .outerjoin(uses, uses.c.spool_id == Spool.id)
+        .where(Spool.deleted_at.is_(None))
+        .group_by(Spool.id)
+        .order_by(Spool.id.desc())
+    )
+    return [
+        SpoolInList(**SpoolRead.model_validate(spool).model_dump(), job_count=job_count)
+        for spool, job_count in rows
+    ]
 
 
 @router.post("", response_model=SpoolRead, status_code=201)

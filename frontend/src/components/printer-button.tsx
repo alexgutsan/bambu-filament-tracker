@@ -4,38 +4,42 @@ import { buttonStyles } from "../styles";
 import { Field } from "./field";
 import { FormDialog } from "./form-dialog";
 
-type PrinterPanelProps = {
+type PrinterButtonProps = {
   /** undefined si todavía no se ha configurado ninguna. */
   printer: Printer | undefined;
   onChange: () => Promise<void>;
 };
 
-/** Datos de la impresora y su formulario. */
-export function PrinterPanel({ printer, onChange }: PrinterPanelProps) {
+/** Botón de la cabecera con la impresora. Al pulsarlo se configura. */
+export function PrinterButton({ printer, onChange }: PrinterButtonProps) {
   const [editing, setEditing] = useState(false);
+  const title = printer ? "Editar impresora" : "Configurar impresora";
 
   return (
-    <section className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-borde bg-panel px-5 py-4">
-      <div>
-        <h2 className="font-semibold">
-          {printer ? printer.name : "Tu impresora"}
-        </h2>
-        <p className="text-sm text-texto-suave">
-          {printer
-            ? `Bambu Lab ${printer.model}, sin conexión directa por ahora`
-            : "Configúrala para poder importar después sus trabajos."}
-        </p>
-      </div>
+    <>
       <button
         onClick={() => setEditing(true)}
-        className={buttonStyles.secondary}
+        aria-label={printer ? `${title}: ${printer.name}` : undefined}
+        className={`${buttonStyles.secondary} ${printer ? "py-1.5!" : ""}`}
       >
-        {printer ? "Editar impresora" : "Configurar impresora"}
+        {printer ? (
+          <span className="flex items-center gap-2.5 text-left leading-tight">
+            <span className="size-2 shrink-0 rounded-full bg-carrete-borde" />
+            <span className="min-w-0">
+              <span className="block max-w-36 truncate">{printer.name}</span>
+              <span className="block text-xs font-normal text-texto-suave">
+                {printer.model}, sin conexión
+              </span>
+            </span>
+          </span>
+        ) : (
+          title
+        )}
       </button>
 
       {editing && (
         <FormDialog
-          title={printer ? "Editar impresora" : "Configurar impresora"}
+          title={title}
           submitLabel="Guardar impresora"
           onClose={() => setEditing(false)}
           onSubmit={async (field) => {
@@ -61,6 +65,6 @@ export function PrinterPanel({ printer, onChange }: PrinterPanelProps) {
           />
         </FormDialog>
       )}
-    </section>
+    </>
   );
 }

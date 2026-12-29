@@ -1,0 +1,147 @@
+import { animate, useMotionValue, useReducedMotion } from "motion/react";
+import { useEffect, useState } from "react";
+import { api, type Spool } from "../api";
+import { formatDay, formatGrams, formatJobs, formatPrice } from "../format";
+import { buttonStyles } from "../styles";
+import { AnimatedGrams } from "./animated-grams";
+import { CorrectionForm } from "./correction-form";
+import { DeleteSpoolForm } from "./delete-spool-form";
+import { Dialog } from "./dialog";
+import { HistoryDialog } from "./history-dialog";
+import { Spool3D } from "./spool-3d";
+import { SpoolForm } from "./spool-form";
+
+type SpoolDetailsProps = {
+  spool: Spool;
+  onClose: () => void;
+  onChange: () => Promise<void>;
+};
+
+/** Ficha de una bobina, con sus datos y acciones. */
+export function SpoolDetails({ spool, onClose, onChange }: SpoolDetailsProps) {
+  // Qué ventana está abierta; null si no hay ninguna.
+  const [open, setOpen] = useState<
+    "edit" | "correct" | "history" | "delete" | null
+  >(null);
+  const [error, setError] = useState("");
+  const close = () => setOpen(null);
+
+  // Al abrirse la ficha, la bobina entra rodando y da una vuelta completa.
+  const reducedMotion = useReducedMotion();
+  const roll = useMotionValue(reducedMotion ? 0 : -360);
+  useEffect(() => {
+    const animation = animate(roll, 0, {
+      type: "spring",
+      stiffness: 45,
+      damping: 13,
+    });
+    return () => animation.stop();
+  }, [roll]);
+
+  async function toggleArchived() {
+    setError("");
+    try {
+      await api.setArchived(spool.id, !spool.is_archived);
+      await onChange();
+      onClose(); // La bobina ha cambiado de lista.
+    } catch (problem) {
+      setError((problem as Error).message);
+    }
+  }
+
+  // Une los datos que existan: "Bambu Lab, 19,99 €, Tienda, 1 dic 2026".
+  const facts = [
+    spool.brand,
+    spool.price && formatPrice(spool.price),
+    spool.store,
+    spool.purchase_date && formatDay(spool.purchase_date),
+  ]
+    .filter(Boolean)
+    .join(", ");
+
+  return (
+    <Dialog
+      title={`${spool.material.toUpperCase()} ${spool.color_name}`}
+      onClose={onClose}
+    >
+      <div className="mt-5 flex flex-col items-center gap-6 sm:flex-row">
+        <Spool3D
+          size={190}
+          color={spool.color_hex}
+          level={Number(spool.remaining_grams) / Number(spool.initial_grams)}
+          roll={roll}
+        />
+        <div className="min-w-0 text-center sm:text-left">
+          <p className="text-4xl font-extrabold tracking-tight">
+            <AnimatedGrams value={spool.remaining_grams} />
+          </p>
+          <p className="text-texto-suave">
+            de {formatGrams(spool.initial_grams)}
+          </p>
+          <p className="mt-3 font-semibold">
+            {spool.job_count > 0
+              ? `Usada en ${formatJobs(spool.job_count)}`
+              : "Sin trabajos todavía"}
+          </p>
+          <p className="break-words">{facts}</p>
+        </div>
+      </div>
+
+      {error && (
+        <p role="alert" className="mt-3 text-error">
+          {error}
+        </p>
+      )}
+
+      <div className="mt-7 flex flex-wrap gap-2">
+        {!spool.is_archived && (
+          <>
+            <button
+              onClick={() => setOpen("correct")}
+              className={buttonStyles.primary}
+            >
+              Corregir gramos
+            </button>
+            <button
+              onClick={() => setOpen("edit")}
+              className={buttonStyles.secondary}
+            >
+              Editar
+            </button>
+          </>
+        )}
+        <button
+          onClick={() => setOpen("history")}
+          className={buttonStyles.secondary}
+        >
+          Historial
+        </button>
+        <button onClick={toggleArchived} className={buttonStyles.secondary}>
+          {spool.is_archived ? "Recuperar" : "Archivar"}
+        </button>
+        <button
+          onClick={() => setOpen("delete")}
+          className={buttonStyles.secondaryDanger}
+        >
+          Eliminar
+        </button>
+      </div>
+
+      {open === "edit" && (
+        <SpoolForm spool={spool} onClose={close} onSaved={onChange} />
+      )}
+      {open === "correct" && (
+        <CorrectionForm spool={spool} onClose={close} onSaved={onChange} />
+      )}
+      {open === "delete" && (
+        <DeleteSpoolForm spool={spool} onClose={close} onSaved={onChange} />
+      )}
+      {open === "history" && <HistoryDialog spool={spool} onClose={close} />}
+      <div className="mt-6 flex justify-end">
+        <button onClick={onClose} className={buttonStyles.text}>
+          Cerrar
+        </button>
+      </div>
+    </Dialog>
+  );
+}

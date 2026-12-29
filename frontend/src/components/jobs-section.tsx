@@ -1,7 +1,9 @@
 import { useState, type ChangeEvent } from "react";
 import { api, type Job, type Printer, type Spool } from "../api";
-import { buttonStyles } from "../styles";
-import { JobCard } from "./job-card";
+import { formatJobs } from "../format";
+import { buttonStyles, cardStyle, titleStyle } from "../styles";
+import { Icon } from "./icon";
+import { JobRow } from "./job-row";
 
 type JobsSectionProps = {
   jobs: Job[];
@@ -19,6 +21,7 @@ export function JobsSection({
 }: JobsSectionProps) {
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
+  const pending = jobs.filter((job) => job.stock_status === "pending").length;
 
   async function importFile(event: ChangeEvent<HTMLInputElement>) {
     const input = event.currentTarget;
@@ -39,14 +42,24 @@ export function JobsSection({
   }
 
   return (
-    <section className="mt-12">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 className="text-xl font-semibold">Trabajos</h2>
+    <section aria-label="Trabajos">
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <h2 className={titleStyle}>Trabajos</h2>
+          {jobs.length > 0 && (
+            <p className="mt-2 text-lg text-texto-suave">
+              {pending > 0
+                ? `${formatJobs(pending)} sin descontar`
+                : "Todo al día"}
+            </p>
+          )}
+        </div>
         {printer && (
           // El campo de archivo está oculto; la etiqueta hace de botón.
           <label
-            className={`${buttonStyles.secondary} has-focus-visible:outline-2`}
+            className={`${buttonStyles.primary} flex items-center gap-2 has-focus-visible:outline-2`}
           >
+            <Icon name="upload" />
             Importar trabajos
             <input
               type="file"
@@ -70,15 +83,17 @@ export function JobsSection({
       )}
 
       {jobs.length === 0 ? (
-        <p className="mt-4 rounded-xl border border-borde bg-panel px-6 py-8 text-center text-texto-suave">
+        <p
+          className={`${cardStyle} mt-8 px-6 py-14 text-center text-texto-suave`}
+        >
           {printer
             ? "Importa un archivo de trabajos para descontar su filamento."
             : "Configura tu impresora para poder importar trabajos."}
         </p>
       ) : (
-        <div className="mt-4 grid gap-4">
+        <div className="mt-8 grid gap-3">
           {jobs.map((job) => (
-            <JobCard
+            <JobRow
               key={job.id}
               job={job}
               spools={spools}

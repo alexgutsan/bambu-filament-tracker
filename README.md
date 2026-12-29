@@ -44,6 +44,7 @@ npm run build         # compilar para producción
 ```
 
 ## Documentación
+- Qué está hecho y qué falta: `docs/ESTADO.md`
 - Especificación funcional: `docs/SPEC.md`
 - Contexto para agentes: `CLAUDE.md`
 - Reglas de arquitectura: `.claude/rules/architecture.md`

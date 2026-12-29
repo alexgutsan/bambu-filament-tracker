@@ -10,7 +10,7 @@ export function Field({ label, hint, className = "", ...input }: FieldProps) {
       <span className="font-medium">{label}</span>
       <input
         {...input}
-        className="h-10 w-full rounded-lg border border-borde bg-fondo px-3 text-base"
+        className="h-11 w-full rounded-xl border border-borde bg-fondo px-3 text-base"
       />
       {hint && <span className="text-texto-suave">{hint}</span>}
     </label>

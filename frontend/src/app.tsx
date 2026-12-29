@@ -1,28 +1,49 @@
+import { motion } from "motion/react";
 import { useCallback, useEffect, useState } from "react";
-import { api, type Job, type Printer, type Spool } from "./api";
+import {
+  api,
+  type ColorUse,
+  type Job,
+  type Printer,
+  type Spool,
+  type Summary,
+} from "./api";
+import { ColorRanking } from "./components/color-ranking";
 import { JobsSection } from "./components/jobs-section";
-import { PrinterPanel } from "./components/printer-panel";
-import { SpoolCard } from "./components/spool-card";
-import { SpoolForm } from "./components/spool-form";
-import { SpoolGraphic } from "./components/spool-graphic";
-import { buttonStyles } from "./styles";
+import { Library } from "./components/library";
+import { Navigation } from "./components/navigation";
+import { PrinterButton } from "./components/printer-button";
+import { SummaryPanel } from "./components/summary-panel";
+import { buttonStyles, titleStyle } from "./styles";
+import { useView } from "./view";
 
-type Data = { printers: Printer[]; spools: Spool[]; jobs: Job[] };
+type Data = {
+  printers: Printer[];
+  spools: Spool[];
+  jobs: Job[];
+  summary: Summary;
+  colors: ColorUse[];
+};
 
-/** Página principal: impresora, bobinas y trabajos. */
+/** Aplicación: carga los datos y muestra la cabecera y la vista elegida. */
 export function App() {
   const [data, setData] = useState<Data>(); // undefined mientras carga
   const [error, setError] = useState("");
-  const [adding, setAdding] = useState(false);
-  const [showArchived, setShowArchived] = useState(false);
+  const view = useView();
 
   // Pide todo al servidor. Se repite tras cada cambio, así la pantalla
   // siempre muestra lo que hay de verdad en la base de datos.
   const reload = useCallback(
     () =>
-      Promise.all([api.listPrinters(), api.listSpools(), api.listJobs()])
-        .then(([printers, spools, jobs]) => {
-          setData({ printers, spools, jobs });
+      Promise.all([
+        api.listPrinters(),
+        api.listSpools(),
+        api.listJobs(),
+        api.getSummary(),
+        api.rankColors(),
+      ])
+        .then(([printers, spools, jobs, summary, colors]) => {
+          setData({ printers, spools, jobs, summary, colors });
           setError("");
         })
         .catch((problem: Error) => setError(problem.message)),
@@ -34,99 +55,74 @@ export function App() {
     void reload();
   }, [reload]);
 
-  const archivedCount = data?.spools.filter((s) => s.is_archived).length ?? 0;
-  // Al recuperar la última archivada, se vuelve solo a la lista normal.
-  const viewingArchived = showArchived && archivedCount > 0;
-  const visible = data?.spools.filter((s) => s.is_archived === viewingArchived);
-
   return (
-    <main className="mx-auto max-w-6xl px-4 py-8 sm:px-6 sm:py-12">
-      <h1 className="text-3xl font-bold tracking-tight">Bambu Tracker</h1>
-
+    <div className="mx-auto max-w-6xl px-4 pb-28 sm:px-6">
+      {/* Cabecera flotante. En el móvil no se desenfoca: ese efecto impediría
+          que la navegación se quede fija abajo. */}
+      <header className="z-20 flex items-center justify-between gap-3 py-4 sm:sticky sm:top-3 sm:my-3 sm:rounded-full sm:border sm:border-borde/70 sm:bg-panel/75 sm:p-2 sm:pl-4 sm:shadow-lg sm:shadow-hueco/5 sm:backdrop-blur-xl">
+        <h1 className="flex items-center gap-2.5 text-lg font-extrabold tracking-tight whitespace-nowrap">
+          <img src="/icon.svg" alt="" className="size-8" />
+          <span className="sm:max-lg:sr-only">Bambu Tracker</span>
+        </h1>
+        {data && (
+          <>
+            <Navigation
+              current={view}
+              pendingJobs={
+                data.jobs.filter((job) => job.stock_status === "pending").length
+              }
+            />
+            {/* La v1 muestra una impresora; los datos ya admiten varias. */}
+            <PrinterButton printer={data.printers[0]} onChange={reload} />
+          </>
+        )}
+      </header>
       {error && (
         <div
           role="alert"
-          className="mt-6 flex flex-wrap items-center justify-between gap-4 rounded-xl border border-error bg-panel px-5 py-4"
+          className="flex flex-wrap items-center justify-between gap-4 pt-6"
         >
-          <p>{error}</p>
+          <p className="text-error">{error}</p>
           <button onClick={reload} className={buttonStyles.secondary}>
             Reintentar
           </button>
         </div>
       )}
       {!data && !error && (
-        <p className="mt-6 text-texto-suave">Cargando tus datos…</p>
+        <p className="py-24 text-center text-texto-suave">
+          Cargando tus datos…
+        </p>
       )}
 
-      {data && visible && (
-        <>
-          <div className="mt-6">
-            {/* La v1 muestra una impresora; los datos ya admiten varias. */}
-            <PrinterPanel printer={data.printers[0]} onChange={reload} />
-          </div>
-
-          <section className="mt-10">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <h2 className="text-xl font-semibold">
-                {viewingArchived ? "Bobinas archivadas" : "Bobinas"}
-              </h2>
-              <div className="flex flex-wrap gap-2">
-                {archivedCount > 0 && (
-                  <button
-                    onClick={() => setShowArchived(!viewingArchived)}
-                    className={buttonStyles.secondary}
-                  >
-                    {viewingArchived
-                      ? "Ver bobinas en uso"
-                      : `Ver archivadas (${archivedCount})`}
-                  </button>
-                )}
-                <button
-                  onClick={() => setAdding(true)}
-                  className={buttonStyles.primary}
-                >
-                  Añadir bobina
-                </button>
-              </div>
-            </div>
-
-            {visible.length === 0 ? (
-              <div className="mt-4 rounded-xl border border-borde bg-panel px-6 py-12 text-center">
-                <div className="mx-auto w-32">
-                  <SpoolGraphic color="var(--acento)" level={0.7} />
-                </div>
-                <p className="mt-5 font-medium">No tienes bobinas en uso</p>
-                <p className="text-texto-suave">
-                  Añade una para empezar a controlar su filamento.
-                </p>
-              </div>
-            ) : (
-              <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-                {visible.map((spool) => (
-                  <SpoolCard key={spool.id} spool={spool} onChange={reload} />
-                ))}
-              </div>
-            )}
-          </section>
-
-          <JobsSection
-            jobs={data.jobs}
-            spools={data.spools}
-            printer={data.printers[0]}
-            onChange={reload}
-          />
-        </>
+      {data && (
+        // key: al cambiar de vista, React crea otra y se repite la entrada.
+        <motion.main
+          key={view}
+          className="pt-6 sm:pt-10"
+          initial={{ opacity: 0, y: 16 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.35, ease: "easeOut" }}
+        >
+          {view === "biblioteca" && (
+            <Library spools={data.spools} onChange={reload} />
+          )}
+          {view === "estadisticas" && (
+            <>
+              <h2 className={titleStyle}>Estadísticas</h2>
+              <SummaryPanel summary={data.summary} />
+              <ColorRanking colors={data.colors} />
+            </>
+          )}
+          {view === "trabajos" && (
+            <JobsSection
+              jobs={data.jobs}
+              spools={data.spools}
+              printer={data.printers[0]}
+              onChange={reload}
+            />
+          )}
+        </motion.main>
       )}
-
-      {adding && (
-        <SpoolForm
-          onClose={() => setAdding(false)}
-          onSaved={async () => {
-            await reload();
-            setShowArchived(false); // Para que se vea la bobina nueva.
-          }}
-        />
-      )}
-    </main>
+    </div>
   );
 }

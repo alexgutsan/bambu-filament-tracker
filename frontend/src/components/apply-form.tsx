@@ -101,7 +101,7 @@ export function ApplyForm({ job, spools, onClose, onSaved }: ApplyFormProps) {
                 choose(usage.id, position, event.target.value)
               }
               required={position === 0}
-              className="h-10 w-full rounded-lg border border-borde bg-fondo px-3"
+              className="h-11 w-full rounded-xl border border-borde bg-fondo px-3"
             >
               <option value="">
                 {position === 0

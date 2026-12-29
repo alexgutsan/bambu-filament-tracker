@@ -214,3 +214,89 @@ def test_un_trabajo_sobrevive_a_la_bobina_que_uso(imported):
     assert remaining(client) == {red: 1000}
     # Tampoco se puede elegir para otro descuento.
     assert apply(client, job, [black], [red]).status_code == 404
+
+
+# --- Resumen ---
+
+
+def test_resumen_sin_datos(client):
+    assert set(client.get("/api/summary").json().values()) == {0, "0", "0.00"}
+
+
+def test_resumen_del_gasto(imported):
+    client = imported
+    black, red = new_spool(client, "Negro"), new_spool(client, "Rojo")
+    archived = new_spool(client, "Azul")
+    client.put(f"/api/spools/{archived}/archived", json={"is_archived": True})
+    pot, stand = find_job(client, "Maceta"), find_job(client, "auriculares")
+    apply(client, pot, [black], [red])
+    apply(client, stand, [black])
+    expected = {
+        "spool_count": 2,
+        "remaining_grams": "1798.35",  # 2000 - 162 - 39.65
+        "initial_grams": "2000.00",
+        "job_count": 2,
+        "print_grams": "150.00",
+        "purge_grams": "1.20",
+        "waste_grams": "50.45",
+        "total_grams": "201.65",
+    }
+    assert client.get("/api/summary").json() == expected
+
+    # Limpiar la lista no cambia lo gastado...
+    delete_job(client, pot, return_grams=False)
+    assert client.get("/api/summary").json() == expected
+
+    # ...pero devolver los gramos sí.
+    delete_job(client, stand, return_grams=True)
+    after = client.get("/api/summary").json()
+    assert (after["job_count"], after["total_grams"]) == (1, "162.00")
+
+
+# --- Uso de las bobinas y ranking de colores ---
+
+
+def job_counts(client) -> dict[int, int]:
+    return {s["id"]: s["job_count"] for s in client.get("/api/spools").json()}
+
+
+def ranking(client) -> list[tuple]:
+    colors = client.get("/api/summary/colors").json()
+    return [(c["color_name"], c["job_count"], c["total_grams"]) for c in colors]
+
+
+def test_cuenta_los_trabajos_de_cada_bobina(imported):
+    client = imported
+    black, red = new_spool(client, "Negro"), new_spool(client, "Rojo")
+    blue = new_spool(client, "Azul")
+    assert ranking(client) == []
+
+    pot, stand = find_job(client, "Maceta"), find_job(client, "auriculares")
+    apply(client, pot, [black], [red])
+    apply(client, stand, [black])
+
+    assert job_counts(client) == {black: 2, red: 1, blue: 0}
+    assert ranking(client) == [("Negro", 2, "144.65"), ("Rojo", 1, "57.00")]
+
+    # Un ajuste no suma otro trabajo, y uno revertido deja de contar.
+    grams = {"print_grams": 100, "purge_grams": 0, "waste_grams": 5}
+    usage_url = f"/api/usages/{pot['usages'][0]['id']}/adjustments"
+    client.post(usage_url, json=grams | {"reason": "Reparto"})
+    assert job_counts(client)[black] == 2
+    client.post(f"/api/jobs/{pot['id']}/revert", json={"reason": "Era otro"})
+    assert job_counts(client) == {black: 1, red: 0, blue: 0}
+    assert ranking(client) == [("Negro", 1, "39.65")]
+
+
+def test_el_ranking_junta_las_bobinas_del_mismo_color(imported):
+    client = imported
+    old, new = new_spool(client, "Negro", 40), new_spool(client, "negro")
+    apply(client, find_job(client, "Casco"), [old, new])
+
+    # Las dos participaron en el trabajo, pero el color cuenta una sola vez.
+    assert job_counts(client) == {old: 1, new: 1}
+    assert ranking(client) == [("negro", 1, "882.50")]
+
+    # Eliminar una bobina no cambia lo que se ha usado.
+    client.delete(f"/api/spools/{old}")
+    assert ranking(client) == [("negro", 1, "882.50")]

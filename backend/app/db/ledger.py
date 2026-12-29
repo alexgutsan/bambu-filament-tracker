@@ -8,7 +8,7 @@ deshace todo y nunca queda un descuento a medias.
 from datetime import date, datetime
 from decimal import Decimal
 
-from sqlalchemy import func, select
+from sqlalchemy import Subquery, func, select
 from sqlalchemy.orm import Session
 
 from app.db.models import (
@@ -233,6 +233,21 @@ def _taken_by_job(session: Session, job: PrintJob, spool: Spool) -> Decimal:
         )
     )
     return -(total or Decimal(0))
+
+
+def grams_by_job_and_spool() -> Subquery:
+    """Consulta con una fila por cada trabajo y bobina que ha usado.
+
+    Los trabajos revertidos no salen: sus movimientos en la bobina suman 0.
+    """
+    total = func.sum(LedgerEntry.delta_grams)
+    return (
+        select(LedgerEntry.job_id, LedgerEntry.spool_id, total.label("delta_grams"))
+        .where(LedgerEntry.job_id.is_not(None))
+        .group_by(LedgerEntry.job_id, LedgerEntry.spool_id)
+        .having(total != 0)
+        .subquery()
+    )
 
 
 def adjust_usage(

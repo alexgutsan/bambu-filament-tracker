@@ -5,6 +5,8 @@ MVP para monitorizar filamentos de una Bambu Lab P2S (modelo preparado para mult
 
 La especificación completa está en `docs/SPEC.md`: consúltala antes de planificar una funcionalidad.
 
+Qué está hecho y cuál es el siguiente paso: `docs/ESTADO.md`. Actualízalo al cerrar cada paso.
+
 ## Stack
 - `backend/`: Python 3.13 + FastAPI; SQLite + SQLAlchemy + Alembic
 - `frontend/`: React + Vite + TypeScript + Tailwind CSS + Motion

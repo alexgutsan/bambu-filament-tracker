@@ -5,6 +5,7 @@ Qué usa Bambu Tracker, para qué sirve cada pieza, por qué se eligió y a qué
 - **Qué debe hacer la aplicación:** `docs/SPEC.md`
 - **Cómo se organiza el código:** `.claude/rules/architecture.md`
 - **Por qué está hecho así:** este documento
+- **Qué está hecho y qué falta:** `docs/ESTADO.md`
 
 Estados: **Aplicada** (ya está en el proyecto) · **Acordada** (decidida, pendiente de construir) · **Sustituida** (ya no se usa; se conserva para recordar el motivo).
 
@@ -40,6 +41,7 @@ printers ──< print_jobs ──< job_usages >── spools
 | `Abrir Bambu Tracker.bat` | Arranca la aplicación con doble clic, sin escribir comandos |
 | `backend/app/main.py` | Arranque del servidor; reúne las rutas |
 | `backend/app/api/` | Rutas de impresoras, bobinas y trabajos, y validación de lo que llega |
+| `backend/app/api/summary.py` | Calcula el resumen (lo que queda y en qué se ha gastado) y el ranking de colores |
 | `backend/app/connectors/json_file.py` | Lee trabajos de un archivo JSON |
 | `backend/app/domain/consumption.py` | Reglas de consumo en Python puro |
 | `backend/app/db/models.py` | Definición de las tablas |
@@ -56,11 +58,20 @@ printers ──< print_jobs ──< job_usages >── spools
 | `backend/.venv/` | Entorno virtual con las dependencias instaladas; no se sube a Git |
 | `frontend/index.html` | Página HTML donde se carga React |
 | `frontend/src/main.tsx` | Punto de entrada de la interfaz |
-| `frontend/src/app.tsx` | Página principal: carga los datos y muestra impresora, bobinas y trabajos |
+| `frontend/src/app.tsx` | Carga los datos y muestra la cabecera y la vista elegida |
+| `frontend/src/view.ts` | Lista de vistas y cuál está abierta |
+| `frontend/src/components/navigation.tsx` | Enlaces a las vistas |
 | `frontend/src/api.ts` | Único archivo que habla con Python |
 | `frontend/src/format.ts` | Formato español de gramos, precios y fechas |
-| `frontend/src/styles.ts` | Estilo común de los botones |
-| `frontend/src/components/` | Piezas visuales reutilizables |
+| `frontend/src/styles.ts` | Estilo común de botones, tarjetas y títulos |
+| `frontend/src/components/library.tsx` | Biblioteca: agrupa las bobinas por material y abre la ficha de la elegida |
+| `frontend/src/components/shelf.tsx` | Mueble de un material, con sus baldas y bobinas |
+| `frontend/src/components/color-ranking.tsx` | Ranking de los colores más usados |
+| `frontend/src/components/spool-details.tsx` | Ficha de una bobina, con sus datos y acciones |
+| `frontend/src/color.ts` | Orden de las bobinas por color |
+| `frontend/src/components/spool-3d.tsx` | Dibujo en 3D de una bobina |
+| `frontend/src/components/` | Resto de piezas visuales: formularios, resumen, trabajos |
+| `frontend/src/usage-kinds.ts` | Nombre y color de impresión, purga y desecho |
 | `frontend/src/index.css` | Colores del tema claro y oscuro |
 | `frontend/package.json` | Dependencias y comandos de la interfaz |
 | `frontend/package-lock.json` | Versiones exactas instaladas; lo genera npm |
@@ -118,7 +129,7 @@ printers ──< print_jobs ──< job_usages >── spools
 - **Trade-off:** añade código al navegador. Se respeta la opción del sistema de reducir el movimiento.
 
 ### 5. Fuentes del sistema
-**Aplicada · 2026-12-29**
+**Sustituida por la decisión 36 · 2026-12-29**
 
 - **Por qué:** no hay que descargar nada y el proyecto se compila sin conexión.
 - **Alternativa:** Google Fonts, con más personalidad, pero con una descarga al compilar.
@@ -279,7 +290,7 @@ printers ──< print_jobs ──< job_usages >── spools
 - **Trade-off:** ninguno apreciable en esta aplicación.
 
 ### 27. Una sola página con ventanas
-**Aplicada · 2026-12-29**
+**Sustituida por la decisión 39 (los formularios siguen abriéndose con `<dialog>`) · 2026-12-29**
 
 - **Por qué:** impresora y bobinas caben en una página, y los formularios se abren encima con `<dialog>`, un elemento del navegador que ya gestiona el teclado.
 - **Alternativa:** varias páginas con un enrutador, necesario si la aplicación crece bastante.
@@ -321,3 +332,65 @@ printers ──< print_jobs ──< job_usages >── spools
 - **Por qué:** es fácil equivocarse al dar de alta una bobina. Si se cambia de 1000 g a 750 g, lo que queda baja también 250 g, con su movimiento.
 - **Alternativa:** cambiar solo el dato inicial, que dejaría unos gramos restantes falsos.
 - **Trade-off:** se rechaza un valor menor que lo ya gastado.
+
+### 33. Gráfico propio en lugar de una librería
+**Aplicada · 2026-12-29**
+
+- **Por qué:** solo hace falta una barra repartida en tres partes, y son pocas líneas de código. Los colores se comprobaron para daltonismo y los valores siempre están escritos al lado.
+- **Alternativa:** Recharts u otra librería, útil si añadimos evolución por meses o gráficos con ejes.
+- **Trade-off:** un gráfico más complejo sí justificaría una librería.
+
+### 34. Qué cuenta como gastado
+**Aplicada · 2026-12-29**
+
+- **Por qué:** el resumen suma los trabajos descontados, también los eliminados sin devolver sus gramos: ese filamento se usó. No cuenta los pendientes, los revertidos ni las bobinas tiradas.
+- **Alternativa:** sumar solo los trabajos visibles, con lo que limpiar la lista cambiaría las cifras.
+- **Trade-off:** el total puede incluir trabajos que ya no aparecen en la lista.
+
+### 35. Un mueble por material
+**Aplicada · 2026-12-29**
+
+- **Para qué sirve:** ver de un vistazo todos los colores que hay de cada tipo de filamento.
+- **Cómo:** cada material tiene su mueble de madera, con 4 bobinas por balda, o 5 si hay sitio. Dentro se ordenan por color, como un arcoíris, y al final van los blancos, grises y negros. Una etiqueta indica los gramos y los trabajos de cada una.
+- **Las baldas son el fondo del mueble, no elementos aparte.** El dibujo se repite, así que los huecos sin bobinas también tienen balda.
+- **Los tamaños dependen del ancho del mueble, no de la ventana** (`@container` en `index.css`).
+- **Pasar el ratón agranda la bobina; hacer clic abre su ficha,** con los datos y las acciones.
+- **Alternativas probadas y descartadas:** una fila que se recorría hacia los lados, porque no se veían todos los colores a la vez; y paneles planos de color, porque no parecían una estantería.
+- **Trade-off:** los muebles ocupan bastante, y los que están juntos tienen la misma altura. Si uno tiene muchas más bobinas, al otro le quedan baldas vacías.
+
+### 36. Bobinas 3D con CSS y tipografía incluida
+**Aplicada · 2026-12-29**
+
+- **Bobinas:** son círculos apilados con profundidad, sin imágenes ni modelos. Muestran cualquier color y el nivel real. Las pequeñas usan menos capas, para que la página vaya fluida.
+- **Alternativa:** Three.js, con luces y sombras reales, pero mucho más pesado y complejo.
+- **Tipografía:** Bricolage Grotesque, instalada con la aplicación, así que funciona sin conexión.
+- **Trade-off:** el 3D con CSS es una aproximación, y la fuente añade un poco de peso.
+
+### 37. Colores neutros en beige
+**Aplicada · 2026-12-29**
+
+- **Por qué:** con un fondo neutro, los colores que destacan son los de los filamentos.
+- **Cómo:** todos los colores están al principio de `index.css`, con una versión clara y otra oscura. El sistema operativo decide cuál se usa.
+- **Excepción:** impresión, purga y desecho usan tonos algo más vivos. Más apagados, el verde y el azul se confundían.
+- **Alternativa descartada:** un pastel distinto para cada material, que competía con el color de las bobinas.
+- **Trade-off:** los materiales se distinguen solo por el nombre del mueble.
+
+### 38. Trabajos por bobina y ranking de colores
+**Aplicada · 2026-12-29**
+
+- **Para qué sirve:** saber qué colores se usan más, por ejemplo antes de comprar.
+- **Cómo:** no se guarda ningún contador. Se calcula con `stock_ledger`, donde ya consta qué trabajo gastó de qué bobina. Así no puede quedar desfasado.
+- **Qué cuenta:** los trabajos descontados. Los pendientes y los revertidos no cuentan. Los eliminados sin devolver sus gramos sí, igual que en el resumen.
+- **El ranking agrupa por material y color.** Varias bobinas de PLA Negro son un solo puesto, y un trabajo que gastó dos de ellas cuenta una vez. Incluye las bobinas archivadas y eliminadas.
+- **Orden:** por número de trabajos y, si empatan, por gramos.
+- **Alternativa:** ordenar por gramos. Un solo trabajo grande podría poner primero un color que apenas se usa; por eso los gramos se muestran, pero solo desempatan.
+- **Trade-off:** se calcula en cada consulta. Con miles de trabajos sigue siendo poco para SQLite.
+
+### 39. Tres vistas en lugar de una página larga
+**Aplicada · 2026-12-29**
+
+- **Para qué sirve:** separar Biblioteca, Estadísticas y Trabajos, para que cada pantalla tenga un solo objetivo.
+- **Cómo:** cada vista es un enlace con su dirección (`#trabajos`), y `view.ts` muestra la que toca. Así funcionan el botón Atrás y los marcadores, sin instalar nada.
+- **Navegación:** en la cabecera flotante o, en el móvil, abajo. Un número avisa de los trabajos sin descontar.
+- **Alternativa:** un enrutador como React Router, útil con muchas páginas o direcciones con datos, pero excesivo para tres vistas.
+- **Trade-off:** al cambiar de vista se pierde lo que estaba desplegado, como el detalle de un trabajo.

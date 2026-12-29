@@ -1,27 +1,74 @@
 @import "tailwindcss";
 
-/* Colores base del tema claro. */
+/* Tema claro: beiges neutros, para que el color lo pongan los filamentos. */
 :root {
   color-scheme: light dark; /* Adapta también los campos del navegador. */
-  --fondo: #f4f6f3;
-  --panel: #ffffff;
-  --texto: #18211c;
-  --texto-suave: #56635b;
-  --borde: #d9dfd9;
-  --acento: #08783a;
-  --error: #b42318;
+  --fondo: #f7f2ea;
+  --panel: #fffdf9;
+  --texto: #3b322a;
+  --texto-suave: #6b5f52;
+  --borde: #e6dccd;
+  --acento: #7a5c43;
+  --error: #a3362f;
+
+  /* Tarjeta oscura que destaca sobre las demás. */
+  --destacado: #4a382b;
+  --destacado-texto: #f8f1e6;
+
+  /* Fondos suaves. */
+  --arena: #efe6d8;
+  --salvia: #e1e7d6;
+  --arcilla: #f3dfd0;
+
+  /* Mueble: tablones, su parte iluminada, su canto, la trasera y las etiquetas. */
+  --madera: #e2cdaf;
+  --madera-clara: #f0e1ca;
+  --madera-oscura: #bfa37e;
+  --trasera: #f3eadb;
+  --etiqueta: #fffdf9;
+
+  /* Tipos de gasto: se distinguen también con daltonismo. */
+  --impresion: #2f9466;
+  --purga: #4a7cc0;
+  --desecho: #cf7345;
+
+  /* Plástico del carrete: cara, canto y hueco. */
+  --carrete: #f8f5f0;
+  --carrete-borde: #b0a393;
+  --hueco: #4a4038;
 }
 
 /* Si el sistema operativo usa modo oscuro, solo cambian estos valores. */
 @media (prefers-color-scheme: dark) {
   :root {
-    --fondo: #111613;
-    --panel: #1a211d;
-    --texto: #edf2ee;
-    --texto-suave: #a3b0a8;
-    --borde: #2d3731;
-    --acento: #4fd485;
-    --error: #ff9a8f;
+    --fondo: #1e1a16;
+    --panel: #2a2520;
+    --texto: #f3ece2;
+    --texto-suave: #bfb2a2;
+    --borde: #40382f;
+    --acento: #dcc3a1;
+    --error: #f2a59b;
+
+    --destacado: #5a4533;
+    --destacado-texto: #f8f1e6;
+
+    --arena: #352e27;
+    --salvia: #363d2e;
+    --arcilla: #4d3629;
+
+    --madera: #6b5440;
+    --madera-clara: #836a52;
+    --madera-oscura: #463627;
+    --trasera: #2d261f;
+    --etiqueta: #3b332b;
+
+    --impresion: #3f9f72;
+    --purga: #5788cc;
+    --desecho: #cf7345;
+
+    --carrete: #d3ccc2;
+    --carrete-borde: #8d8275;
+    --hueco: #14110e;
   }
 }
 
@@ -34,9 +81,91 @@
   --color-borde: var(--borde);
   --color-acento: var(--acento);
   --color-error: var(--error);
+  --color-destacado: var(--destacado);
+  --color-destacado-texto: var(--destacado-texto);
+  --color-salvia: var(--salvia);
+  --color-arcilla: var(--arcilla);
+  --color-arena: var(--arena);
+  --color-madera: var(--madera);
+  --color-madera-clara: var(--madera-clara);
+  --color-madera-oscura: var(--madera-oscura);
+  --color-etiqueta: var(--etiqueta);
+  --color-impresion: var(--impresion);
+  --color-purga: var(--purga);
+  --color-desecho: var(--desecho);
+  --color-carrete: var(--carrete);
+  --color-carrete-borde: var(--carrete-borde);
+  --color-hueco: var(--hueco);
+  --font-sans: "Bricolage Grotesque Variable", system-ui, sans-serif;
 }
 
 body {
-  background: var(--fondo);
+  /* Dos luces suaves en las esquinas, para que el fondo no sea plano. */
+  background:
+    radial-gradient(50rem 32rem at 100% 0, var(--arcilla), transparent)
+      no-repeat,
+    radial-gradient(44rem 30rem at 0 24rem, var(--arena), transparent) no-repeat,
+    var(--fondo);
   color: var(--texto);
+}
+
+/* Mueble de un material. Es un "container": su interior se adapta a su ancho. */
+.mueble {
+  container-type: inline-size;
+}
+
+/*
+ * Interior del mueble. Cada fila mide --fila y el fondo dibuja en ella un
+ * tablón a la altura donde se apoyan las bobinas (--apoyo). Como el fondo se
+ * repite, los huecos sin bobinas también tienen su balda.
+ */
+.baldas {
+  --columnas: 4;
+  --escala: 0.92; /* Tamaño de las bobinas: 1 son 124 px. */
+  --hueco-superior: 2.5rem;
+  --fila: 15.5rem;
+  --apoyo: calc(var(--hueco-superior) + 124px * var(--escala));
+
+  display: grid;
+  grid-template-columns: repeat(var(--columnas), minmax(0, 1fr));
+  grid-auto-rows: var(--fila);
+  min-height: calc(var(--fila) * 2); /* Un mueble tiene al menos dos baldas. */
+  background:
+    /* Sombra de los laterales sobre la trasera. */
+    linear-gradient(
+      90deg,
+      rgb(60 40 20 / 0.14),
+      transparent 1.25rem calc(100% - 1.25rem),
+      rgb(60 40 20 / 0.14)
+    ),
+    repeating-linear-gradient(
+      transparent 0 calc(var(--apoyo) - 8px),
+      /* Parte de arriba del tablón, donde se apoyan. */ var(--madera-clara)
+        calc(var(--apoyo) - 8px) calc(var(--apoyo) + 4px),
+      /* Frente. */ var(--madera) calc(var(--apoyo) + 4px)
+        calc(var(--apoyo) + 20px),
+      var(--madera-oscura) calc(var(--apoyo) + 20px) calc(var(--apoyo) + 22px),
+      /* Sombra que deja debajo. */ rgb(60 40 20 / 0.2)
+        calc(var(--apoyo) + 22px),
+      transparent calc(var(--apoyo) + 44px) var(--fila)
+    ),
+    var(--trasera);
+}
+
+/* Mueble ancho: cinco bobinas por balda. */
+@container (width >= 42rem) {
+  .baldas {
+    --columnas: 5;
+    --escala: 1;
+    --fila: 16rem;
+  }
+}
+
+/* Móvil: siguen cabiendo cuatro, más pequeñas. */
+@container (width < 30rem) {
+  .baldas {
+    --escala: 0.58;
+    --hueco-superior: 1.75rem;
+    --fila: 11.25rem;
+  }
 }

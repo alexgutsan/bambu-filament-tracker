@@ -8,7 +8,7 @@ from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 
-from app.api import jobs, printers, spools
+from app.api import jobs, printers, spools, summary
 from app.db.database import create_db_engine, database_path, upgrade_database
 from app.domain.consumption import MissingGramsError, NotFoundError, StockError
 
@@ -27,6 +27,7 @@ app = FastAPI(title="Bambu Tracker", lifespan=lifespan)
 app.include_router(printers.router)
 app.include_router(spools.router)
 app.include_router(jobs.router)
+app.include_router(summary.router)
 
 
 @app.exception_handler(StockError)

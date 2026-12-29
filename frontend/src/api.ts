@@ -23,6 +23,8 @@ export type Spool = SpoolDetails & {
   id: number;
   remaining_grams: string;
   is_archived: boolean;
+  /** En cuántos trabajos descontados ha participado. */
+  job_count: number;
 };
 
 export type Movement = {
@@ -51,6 +53,26 @@ export type Job = {
   usages: Usage[];
   /** Lo que tiene descontado ahora mismo de cada bobina. */
   taken: { spool_name: string; grams: string }[];
+};
+
+export type Summary = {
+  spool_count: number;
+  remaining_grams: string;
+  initial_grams: string;
+  job_count: number;
+  print_grams: string;
+  purge_grams: string;
+  waste_grams: string;
+  total_grams: string;
+};
+
+/** Un puesto del ranking de colores. */
+export type ColorUse = {
+  material: string;
+  color_name: string;
+  color_hex: string;
+  job_count: number;
+  total_grams: string;
 };
 
 export type Adjustment = {
@@ -106,6 +128,9 @@ async function request<T>(
 }
 
 export const api = {
+  getSummary: () => request<Summary>("/summary"),
+  rankColors: () => request<ColorUse[]>("/summary/colors"),
+
   listPrinters: () => request<Printer[]>("/printers"),
   createPrinter: (data: { name: string; model: string }) =>
     request<Printer>("/printers", "POST", data),
@@ -113,15 +138,15 @@ export const api = {
     request<Printer>(`/printers/${id}`, "PUT", data),
 
   listSpools: () => request<Spool[]>("/spools"),
-  createSpool: (data: SpoolDetails) => request<Spool>("/spools", "POST", data),
+  createSpool: (data: SpoolDetails) => request<void>("/spools", "POST", data),
   updateSpool: (id: number, data: SpoolDetails) =>
-    request<Spool>(`/spools/${id}`, "PUT", data),
+    request<void>(`/spools/${id}`, "PUT", data),
   setArchived: (id: number, isArchived: boolean) =>
-    request<Spool>(`/spools/${id}/archived`, "PUT", {
+    request<void>(`/spools/${id}/archived`, "PUT", {
       is_archived: isArchived,
     }),
   correctGrams: (id: number, data: { actual_grams: string; reason: string }) =>
-    request<Spool>(`/spools/${id}/corrections`, "POST", data),
+    request<void>(`/spools/${id}/corrections`, "POST", data),
   deleteSpool: (id: number, reason: string) =>
     // encodeURIComponent permite tildes, espacios y símbolos en la dirección.
     request<void>(
