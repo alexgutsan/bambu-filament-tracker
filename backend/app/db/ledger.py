@@ -21,14 +21,14 @@ from app.db.models import (
     Spool,
     StockStatus,
 )
-from app.domain.consumption import Consumption, StockError, to_grams
+from app.domain.consumption import Consumption, NotFoundError, StockError, to_grams
 
 
 def _get[T](session: Session, model: type[T], id_: int, label: str) -> T:
     """Busca una fila por su id y da un error claro si no existe."""
     row = session.get(model, id_)
     if row is None:
-        raise StockError(f"No existe {label} con id {id_}.")
+        raise NotFoundError(f"No existe {label} con id {id_}.")
     return row
 
 

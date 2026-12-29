@@ -2,12 +2,14 @@
 
 /* Colores base del tema claro. */
 :root {
+  color-scheme: light dark; /* Adapta también los campos del navegador. */
   --fondo: #f4f6f3;
   --panel: #ffffff;
   --texto: #18211c;
   --texto-suave: #56635b;
   --borde: #d9dfd9;
   --acento: #08783a;
+  --error: #b42318;
 }
 
 /* Si el sistema operativo usa modo oscuro, solo cambian estos valores. */
@@ -19,6 +21,7 @@
     --texto-suave: #a3b0a8;
     --borde: #2d3731;
     --acento: #4fd485;
+    --error: #ff9a8f;
   }
 }
 
@@ -30,6 +33,7 @@
   --color-texto-suave: var(--texto-suave);
   --color-borde: var(--borde);
   --color-acento: var(--acento);
+  --color-error: var(--error);
 }
 
 body {

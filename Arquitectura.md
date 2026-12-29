@@ -37,7 +37,9 @@ printers ──< print_jobs ──< job_usages >── spools
 
 | Archivo o carpeta | Para qué sirve |
 |---|---|
-| `backend/app/main.py` | Servidor de Python y sus rutas |
+| `Abrir Bambu Tracker.bat` | Arranca la aplicación con doble clic, sin escribir comandos |
+| `backend/app/main.py` | Arranque del servidor; reúne las rutas |
+| `backend/app/api/` | Rutas de impresoras y bobinas, y validación de lo que llega |
 | `backend/app/domain/consumption.py` | Reglas de consumo en Python puro |
 | `backend/app/db/models.py` | Definición de las tablas |
 | `backend/app/db/ledger.py` | Alta, descuento, ajuste, corrección y reversión: lo único que cambia el stock |
@@ -52,7 +54,10 @@ printers ──< print_jobs ──< job_usages >── spools
 | `backend/.venv/` | Entorno virtual con las dependencias instaladas; no se sube a Git |
 | `frontend/index.html` | Página HTML donde se carga React |
 | `frontend/src/main.tsx` | Punto de entrada de la interfaz |
-| `frontend/src/app.tsx` | Página de inicio |
+| `frontend/src/app.tsx` | Página principal: carga los datos y muestra impresora y bobinas |
+| `frontend/src/api.ts` | Único archivo que habla con Python |
+| `frontend/src/format.ts` | Formato español de gramos, precios y fechas |
+| `frontend/src/styles.ts` | Estilo común de los botones |
 | `frontend/src/components/` | Piezas visuales reutilizables |
 | `frontend/src/index.css` | Colores del tema claro y oscuro |
 | `frontend/package.json` | Dependencias y comandos de la interfaz |
@@ -255,3 +260,24 @@ printers ──< print_jobs ──< job_usages >── spools
 - **Si faltan gramos:** no se descuenta nada. Se añade la segunda bobina o se corrigen los gramos de la primera.
 - **Alternativa:** una tabla que guarde el reparto y el punto exacto de cada cambio, más precisa pero excesiva para un caso poco frecuente.
 - **Trade-off:** se supone que la primera bobina se gastó hasta 0. Los ajustes se aplican a la última y, si no cuadran, hay que revertir y confirmar de nuevo.
+
+### 25. Volver a pedir los datos después de cada cambio
+**Aplicada · 2026-12-29**
+
+- **Por qué:** tras guardar algo, la interfaz pide de nuevo las listas a Python. Así muestra siempre lo que hay en la base de datos, sin repetir cálculos.
+- **Alternativa:** una librería como TanStack Query, útil con muchas pantallas y datos, pero con más conceptos que aprender.
+- **Trade-off:** se piden datos que quizá no han cambiado, algo inapreciable en local.
+
+### 26. Guardar antes de responder
+**Aplicada · 2026-12-29**
+
+- **Por qué:** cada petición es una transacción y se confirma antes de enviar la respuesta (`scope="function"` en FastAPI). Si la interfaz recibe un «correcto», el dato ya está guardado.
+- **Alternativa:** el comportamiento normal de FastAPI, que confirma después de responder: podría dar por bueno algo que luego falla.
+- **Trade-off:** ninguno apreciable en esta aplicación.
+
+### 27. Una sola página con ventanas
+**Aplicada · 2026-12-29**
+
+- **Por qué:** impresora y bobinas caben en una página, y los formularios se abren encima con `<dialog>`, un elemento del navegador que ya gestiona el teclado.
+- **Alternativa:** varias páginas con un enrutador, necesario si la aplicación crece bastante.
+- **Trade-off:** no se puede enlazar directamente a una bobina.

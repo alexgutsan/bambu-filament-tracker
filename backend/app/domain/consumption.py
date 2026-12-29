@@ -11,6 +11,10 @@ class StockError(ValueError):
     """Una operación de stock no cumple las reglas. El mensaje es para el usuario."""
 
 
+class NotFoundError(StockError):
+    """Se ha pedido algo que no existe."""
+
+
 def to_grams(value: Decimal | int | float | str) -> Decimal:
     """Convierte un valor a gramos con dos decimales y rechaza los negativos.
 

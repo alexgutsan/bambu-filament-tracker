@@ -15,7 +15,9 @@ npm install
 ```
 
 ## Arrancar
-Hay dos programas: cada uno se arranca en su propia terminal.
+Haz doble clic en `Abrir Bambu Tracker.bat`: arranca todo y abre el navegador. Para cerrarlo, cierra su ventana.
+
+También se puede arrancar a mano. Hay dos programas: cada uno se arranca en su propia terminal.
 
 ```powershell
 # Terminal 1, desde backend/ (http://127.0.0.1:8000, documentación en /docs)

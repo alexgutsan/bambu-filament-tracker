@@ -13,7 +13,9 @@ type SpoolGraphicProps = {
 
 /** Bobina vista de frente: cuanto menos filamento queda, más fino es el anillo. */
 export function SpoolGraphic({ color, level }: SpoolGraphicProps) {
-  const filamentRadius = HUB_RADIUS + (FULL_RADIUS - HUB_RADIUS) * level;
+  // Tras una corrección puede quedar más que al principio: limitamos a 0-1.
+  const visibleLevel = Math.min(Math.max(level, 0), 1);
+  const filamentRadius = HUB_RADIUS + (FULL_RADIUS - HUB_RADIUS) * visibleLevel;
 
   return (
     // reducedMotion="user" respeta a quien desactiva animaciones en su sistema.
@@ -34,13 +36,17 @@ export function SpoolGraphic({ color, level }: SpoolGraphicProps) {
           cx="100"
           cy="100"
           fill={color}
+          // Borde fino para distinguir los colores parecidos al fondo.
+          stroke="currentColor"
+          strokeOpacity={0.25}
           initial={{ r: FULL_RADIUS }}
           animate={{ r: filamentRadius }}
           transition={{ duration: 1.4, ease: "easeOut" }}
         />
 
-        {/* Centro de la bobina, con tres huecos que hacen visible el giro. */}
-        <circle cx="100" cy="100" r={HUB_RADIUS} className="fill-panel" />
+        {/* Centro gris, para que no se confunda con filamento blanco ni negro.
+            Sus tres huecos hacen visible el giro. */}
+        <circle cx="100" cy="100" r={HUB_RADIUS} className="fill-texto-suave" />
         {[0, 120, 240].map((angle) => (
           <circle
             key={angle}
