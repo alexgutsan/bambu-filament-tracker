@@ -12,6 +12,7 @@ from sqlalchemy.orm import selectinload
 from app.api.dependencies import Grams, SessionDep, Text
 from app.connectors import bambu_cloud
 from app.db import ledger
+from app.db.costs import cost_by_job, round_money
 from app.db.models import LedgerEntry, PrintJob, PrintResult, Spool, StockStatus
 
 router = APIRouter(prefix="/api", tags=["Trabajos"])
@@ -43,6 +44,8 @@ class JobRead(BaseModel):
     result: PrintResult
     stock_status: StockStatus
     total_grams: Decimal
+    # Coste aproximado del filamento; None si ninguna bobina tiene precio.
+    cost: Decimal | None
     usages: list[UsageRead]
     taken: list[TakenRead]
 
@@ -113,6 +116,7 @@ def list_jobs(session: SessionDep):
                 TakenRead(spool_name=name, grams=-total)
             )
 
+    costs = cost_by_job(session)
     return [
         JobRead(
             id=job.id,
@@ -122,6 +126,7 @@ def list_jobs(session: SessionDep):
             result=job.result,
             stock_status=job.stock_status,
             total_grams=sum(usage.grams for usage in job.usages),
+            cost=None if (cost := costs.get(job.id)) is None else round_money(cost),
             usages=[UsageRead.model_validate(usage) for usage in job.usages],
             taken=taken.get(job.id, []),
         )

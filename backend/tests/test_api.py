@@ -24,16 +24,23 @@ def spool(client) -> dict:
 def test_configurar_y_editar_la_impresora(client):
     assert client.get("/api/printers").json() == []
 
-    created = client.post("/api/printers", json={"name": " Taller ", "model": "P2S"})
+    created = client.post(
+        "/api/printers",
+        json={"name": " Taller ", "model": "P2S", "acquired_on": "2026-01-15"},
+    )
     assert created.status_code == 201
     printer_id = created.json()["id"]
-    client.put(f"/api/printers/{printer_id}", json={"name": "Salón", "model": "P2S"})
+    client.put(
+        f"/api/printers/{printer_id}",
+        json={"name": "Salón", "model": "P2S", "acquired_on": "2026-01-15"},
+    )
 
     assert client.get("/api/printers").json() == [
         {
             "id": printer_id,
             "name": "Salón",
             "model": "P2S",
+            "acquired_on": "2026-01-15",
         }
     ]
 
@@ -103,7 +110,11 @@ def test_archivar_y_recuperar(client, spool):
 @pytest.mark.parametrize(
     ("method", "path", "body"),
     [
-        ("PUT", "/api/printers/99", {"name": "X", "model": "P2S"}),
+        (
+            "PUT",
+            "/api/printers/99",
+            {"name": "X", "model": "P2S", "acquired_on": "2026-01-15"},
+        ),
         ("PUT", "/api/spools/99", SPOOL),
         ("PUT", "/api/spools/99/archived", {"is_archived": True}),
         ("POST", "/api/spools/99/corrections", {"actual_grams": 1, "reason": "X"}),
@@ -151,7 +162,10 @@ def test_eliminar_una_bobina(client, spool):
 
 
 def test_otra_web_no_puede_dar_ordenes(client):
-    client.post("/api/printers", json={"name": "Mi P2S", "model": "P2S"})
+    client.post(
+        "/api/printers",
+        json={"name": "Mi P2S", "model": "P2S", "acquired_on": "2026-01-15"},
+    )
     order = "/api/printers/1/skip-pending"
 
     refused = client.post(order, headers={"Sec-Fetch-Site": "cross-site"})

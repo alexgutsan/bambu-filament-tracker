@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { api, type Printer } from "../api";
+import { today } from "../format";
 import { buttonStyles } from "../styles";
 import { Field } from "./field";
 import { FormDialog } from "./form-dialog";
@@ -79,7 +80,11 @@ export function PrinterButton({
           submitLabel="Guardar impresora"
           onClose={() => setEditing(false)}
           onSubmit={async (field) => {
-            const data = { name: field("name"), model: field("model") };
+            const data = {
+              name: field("name"),
+              model: field("model"),
+              acquired_on: field("acquired_on"),
+            };
             if (printer) await api.updatePrinter(printer.id, data);
             else await api.createPrinter(data);
             await onChange();
@@ -99,6 +104,15 @@ export function PrinterButton({
             defaultValue={printer?.model ?? "P2S"}
             required
             maxLength={100}
+          />
+          <Field
+            label="Primer día que la tuviste"
+            name="acquired_on"
+            type="date"
+            defaultValue={printer?.acquired_on ?? ""}
+            max={today()}
+            required
+            hint="Sirve para calcular cuándo tocan las revisiones."
           />
           {connected && (
             <div className="flex items-center justify-between gap-3 rounded-2xl bg-fondo px-4 py-2">

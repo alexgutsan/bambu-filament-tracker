@@ -5,6 +5,7 @@ import {
   type ColorToRestock,
   type ColorUse,
   type Job,
+  type Maintenance,
   type Printer,
   type Spool,
   type Summary,
@@ -12,6 +13,7 @@ import {
 import { ColorRankings } from "./components/color-ranking";
 import { JobsSection } from "./components/jobs-section";
 import { Library } from "./components/library";
+import { MaintenanceSection } from "./components/maintenance-section";
 import { Navigation } from "./components/navigation";
 import { PrinterButton } from "./components/printer-button";
 import { RestockList } from "./components/restock-list";
@@ -28,6 +30,8 @@ type Data = {
   restock: ColorToRestock[];
   /** Si la cuenta de Bambu Lab está conectada. */
   connected: boolean;
+  /** null si todavía no hay ninguna impresora. */
+  maintenance: Maintenance | null;
 };
 
 /** Aplicación: carga los datos y muestra la cabecera y la vista elegida. */
@@ -38,33 +42,38 @@ export function App() {
 
   // Pide todo al servidor. Se repite tras cada cambio, así la pantalla
   // siempre muestra lo que hay de verdad en la base de datos.
-  const reload = useCallback(
-    () =>
-      Promise.all([
-        api.listPrinters(),
-        api.listSpools(),
-        api.listJobs(),
-        api.getSummary(),
-        api.rankColors(),
-        api.listRestock(),
-        api.getBambuConnection(),
-      ])
-        .then(([printers, spools, jobs, summary, colors, restock, bambu]) => {
-          const { connected } = bambu;
-          setData({
-            printers,
-            spools,
-            jobs,
-            summary,
-            colors,
-            restock,
-            connected,
-          });
-          setError("");
-        })
-        .catch((problem: Error) => setError(problem.message)),
-    [],
-  );
+  const reload = useCallback(async () => {
+    try {
+      const [printers, spools, jobs, summary, colors, restock, bambu] =
+        await Promise.all([
+          api.listPrinters(),
+          api.listSpools(),
+          api.listJobs(),
+          api.getSummary(),
+          api.rankColors(),
+          api.listRestock(),
+          api.getBambuConnection(),
+        ]);
+      // Las revisiones son de una impresora: primero hay que saber cuál.
+      const maintenance = printers[0]
+        ? await api.getMaintenance(printers[0].id)
+        : null;
+      const { connected } = bambu;
+      setData({
+        printers,
+        spools,
+        jobs,
+        summary,
+        colors,
+        restock,
+        connected,
+        maintenance,
+      });
+      setError("");
+    } catch (problem) {
+      setError((problem as Error).message);
+    }
+  }, []);
 
   // Primera carga, al abrir la página.
   useEffect(() => {
@@ -75,10 +84,10 @@ export function App() {
     <div className="mx-auto max-w-6xl px-4 pb-28 sm:px-6">
       {/* Cabecera flotante. En el móvil no se desenfoca: ese efecto impediría
           que la navegación se quede fija abajo. */}
-      <header className="z-20 flex items-center justify-between gap-3 py-4 sm:sticky sm:top-3 sm:my-3 sm:rounded-full sm:border sm:border-borde/70 sm:bg-panel/75 sm:p-2 sm:pl-4 sm:shadow-lg sm:shadow-hueco/5 sm:backdrop-blur-xl">
+      <header className="z-20 flex items-center justify-between gap-3 py-4 md:sticky md:top-3 md:my-3 md:rounded-full md:border md:border-borde/70 md:bg-panel/75 md:p-2 md:pl-4 md:shadow-lg md:shadow-hueco/5 md:backdrop-blur-xl">
         <h1 className="flex items-center gap-2.5 text-lg font-extrabold tracking-tight whitespace-nowrap">
           <img src="/icon.svg" alt="" className="size-8" />
-          <span className="sm:max-lg:sr-only">Bambu Tracker</span>
+          <span className="md:max-lg:sr-only">Bambu Tracker</span>
         </h1>
         {data && (
           <>
@@ -86,6 +95,10 @@ export function App() {
               current={view}
               pendingJobs={
                 data.jobs.filter((job) => job.stock_status === "pending").length
+              }
+              dueTasks={
+                data.maintenance?.tasks.filter((task) => task.status === "due")
+                  .length ?? 0
               }
             />
             {/* La v1 muestra una impresora; los datos ya admiten varias. */}
@@ -147,6 +160,13 @@ export function App() {
               spools={data.spools}
               printer={data.printers[0]}
               connected={data.connected}
+              onChange={reload}
+            />
+          )}
+          {view === "revisiones" && (
+            <MaintenanceSection
+              printer={data.printers[0]}
+              maintenance={data.maintenance}
               onChange={reload}
             />
           )}

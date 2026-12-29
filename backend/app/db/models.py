@@ -77,8 +77,22 @@ class Printer(Base):
     id: Mapped[int] = mapped_column(primary_key=True)
     name: Mapped[str]
     model: Mapped[str]
+    # Primer día con la impresora. Las revisiones se cuentan desde ahí.
+    acquired_on: Mapped[date | None]
     connection_mode: Mapped[str] = mapped_column(default="manual")
     created_at: Mapped[datetime] = mapped_column(UtcDateTime, default=now)
+
+
+class MaintenanceDone(Base):
+    """Cada vez que se hizo una revisión de una impresora."""
+
+    __tablename__ = "maintenance_done"
+    __table_args__ = (UniqueConstraint("printer_id", "task", "done_on"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    printer_id: Mapped[int] = mapped_column(ForeignKey("printers.id"))
+    task: Mapped[str]  # El id de la revisión en app/domain/maintenance.py.
+    done_on: Mapped[date]
 
 
 class Spool(Base):

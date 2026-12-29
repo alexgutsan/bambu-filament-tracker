@@ -61,7 +61,10 @@ def find_job(client, name: str) -> dict:
 @pytest.fixture
 def imported(client):
     """La impresora y los tres trabajos de ejemplo."""
-    client.post("/api/printers", json={"name": "Mi P2S", "model": "P2S"})
+    client.post(
+        "/api/printers",
+        json={"name": "Mi P2S", "model": "P2S", "acquired_on": "2026-01-15"},
+    )
     response = import_jobs(client)
     assert response.json() == {"created": 3, "already_imported": 0, "left_out": 0}
     return client
@@ -298,7 +301,7 @@ def test_dinero_gastado(imported):
 
     set_price(black, 20)  # 0,02 € por gramo
     set_price(red, 25)  # 0,05 € por gramo
-    assert money() == "0.00"
+    assert money() is None  # Aún no hay nada gastado.
     # Las archivadas suman en lo pagado por las bobinas; las eliminadas, no.
     client.put(f"/api/spools/{red}/archived", json={"is_archived": True})
     assert client.get("/api/summary").json()["spools_price"] == "45.00"
@@ -314,6 +317,30 @@ def test_dinero_gastado(imported):
     # Sin bobina, se usa el precio medio: 45 € entre 1500 g, 0,03 € por gramo.
     client.post("/api/printers/1/skip-pending")
     assert money() == "32.61"  # 4,95 + (39,65 + 882,5) x 0,03
+
+
+def test_coste_de_cada_trabajo(imported):
+    client = imported
+    black, red = new_spool(client, "Negro"), new_spool(client, "Rojo", 500)
+
+    def cost(name: str) -> str | None:
+        return find_job(client, name)["cost"]
+
+    assert cost("Maceta") is None  # Ninguna bobina tiene precio.
+
+    for spool_id, price in ((black, 20), (red, 25)):
+        spool = next(s for s in client.get("/api/spools").json() if s["id"] == spool_id)
+        client.put(f"/api/spools/{spool_id}", json=spool | {"price": price})
+    # Sin descontar se estima con el precio medio: 0,03 € por gramo.
+    assert cost("Maceta") == "4.86"  # 162 x 0,03
+    assert cost("auriculares") == "1.19"  # 39,65 x 0,03
+
+    # Al descontarlo se usa el precio de cada bobina, y al revertirlo, el medio.
+    pot = find_job(client, "Maceta")
+    apply(client, pot, [black], [red])
+    assert cost("Maceta") == "4.95"  # 105 x 0,02 + 57 x 0,05
+    client.post(f"/api/jobs/{pot['id']}/revert", json={"reason": "Prueba"})
+    assert cost("Maceta") == "4.86"
 
 
 # --- Uso de las bobinas y ranking de colores ---

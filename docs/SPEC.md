@@ -15,13 +15,17 @@ Aplicación web local para monitorizar el consumo de filamento en una impresora 
   - Conector aislado (`PrinterConnector`) que permita:
     1. Traer el historial de impresiones de la nube de Bambu Lab.
     2. Añadir a mano un trabajo que no esté en ese historial. Se elige la bobina y se descuenta al guardar.
-    3. Ver lista de trabajos (nombre, fecha, duración, estado, impresora, consumo total).
+    3. Ver lista de trabajos (nombre, fecha, duración, estado, impresora, consumo total y coste aproximado).
 - **Desglose y descuento de consumo:**
   - Registrar por trabajo y filamento un solo dato de gramos: todo lo que sale de la bobina, purga incluida.
   - Un trabajo anterior al inventario se puede marcar como **ya contado**: no descuenta, pero cuenta en las estadísticas.
   - Un trabajo importado queda **pendiente** hasta confirmar qué bobina usó cada filamento; solo entonces se descuenta.
   - Descontar del stock mediante un libro mayor (`stock_ledger`). La clave `(printer_id, external_job_id)` es única en la tabla de **trabajos**, no en el *ledger*: un trabajo multicolor genera varios movimientos, uno por bobina.
   - Permitir ajuste manual o reversión de un trabajo si los gramos no llegan exactos, por ejemplo en una impresión fallida.
+- **Revisiones de la impresora:**
+  - Avisar dentro de la aplicación de cuándo toca cada revisión recomendada por Bambu Lab, con los pasos y el enlace a la guía oficial.
+  - Marcar una revisión como hecha, con su fecha, ver su historial y borrar una fecha puesta por error.
+  - El primer día con la impresora es obligatorio: desde ahí cuentan las revisiones que nunca se han hecho.
 - **Interfaz visual:**
   - Dashboard limpio, moderno y animado (tarjetas de impresora, barras/indicadores de bobinas).
 

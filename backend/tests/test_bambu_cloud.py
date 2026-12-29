@@ -71,7 +71,10 @@ def cloud(monkeypatch) -> FakeCloud:
 @pytest.fixture
 def connected(client, cloud):
     """La aplicación con una impresora y la cuenta conectada."""
-    client.post("/api/printers", json={"name": "Mi P2S", "model": "P2S"})
+    client.post(
+        "/api/printers",
+        json={"name": "Mi P2S", "model": "P2S", "acquired_on": "2026-01-15"},
+    )
     assert client.post("/api/bambu/code", json={"email": EMAIL}).status_code == 204
     response = client.post("/api/bambu/login", json={"email": EMAIL, "code": "123456"})
     assert response.status_code == 204
@@ -223,7 +226,10 @@ def test_un_fallo_de_la_nube_no_desconecta_ni_guarda_nada(connected, cloud, stat
 
 
 def test_sin_conectar_no_se_pide_nada_a_la_nube(client, cloud):
-    client.post("/api/printers", json={"name": "Mi P2S", "model": "P2S"})
+    client.post(
+        "/api/printers",
+        json={"name": "Mi P2S", "model": "P2S", "acquired_on": "2026-01-15"},
+    )
 
     assert "Conecta" in fetch(client).json()["detail"]
     assert cloud.requests == []

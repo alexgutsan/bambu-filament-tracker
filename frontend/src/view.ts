@@ -6,6 +6,7 @@ export const views = [
   { id: "biblioteca", label: "Biblioteca", icon: "shelf" },
   { id: "estadisticas", label: "Estadísticas", icon: "chart" },
   { id: "trabajos", label: "Trabajos", icon: "jobs" },
+  { id: "revisiones", label: "Revisiones", icon: "wrench" },
 ] as const satisfies { id: string; label: string; icon: IconName }[];
 
 export type View = (typeof views)[number]["id"];

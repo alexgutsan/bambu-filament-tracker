@@ -33,6 +33,7 @@ printers ──< print_jobs ──< job_usages >── spools
 | `print_jobs` | Trabajos importados y si están pendientes, descontados, revertidos o ya contados |
 | `job_usages` | Gramos y color de cada filamento de un trabajo |
 | `stock_ledger` | Movimientos de cada bobina |
+| `maintenance_done` | Días en que se hizo cada revisión de una impresora |
 
 ## Mapa del proyecto
 
@@ -47,8 +48,11 @@ printers ──< print_jobs ──< job_usages >── spools
 | `backend/app/connectors/color_names.py` | Pone nombre al color que envía la impresora |
 | `backend/app/api/bambu.py` | Rutas para conectar y desconectar la cuenta |
 | `backend/app/domain/consumption.py` | Reglas de consumo en Python puro |
+| `backend/app/domain/maintenance.py` | Revisiones de la impresora: plazos, pasos y enlaces oficiales |
+| `backend/app/api/maintenance.py` | Calcula cuándo toca cada revisión y apunta las hechas |
 | `backend/app/db/models.py` | Definición de las tablas |
 | `backend/app/db/ledger.py` | Alta, descuento, ajuste, corrección y reversión: lo único que cambia el stock |
+| `backend/app/db/costs.py` | Calcula lo que cuesta el filamento de cada trabajo |
 | `backend/app/db/database.py` | Conexión con SQLite y aplicación de migraciones |
 | `backend/app/db/types.py` | Conversión de decimales y fechas para SQLite |
 | `backend/app/db/migrations/` | Historial de cambios de las tablas |
@@ -73,6 +77,7 @@ printers ──< print_jobs ──< job_usages >── spools
 | `frontend/src/components/color-ranking.tsx` | Rankings de los colores más usados y más gastados |
 | `frontend/src/components/connect-dialog.tsx` | Conecta la cuenta de Bambu Lab: correo y código |
 | `frontend/src/components/manual-job-form.tsx` | Añade un trabajo a mano |
+| `frontend/src/components/maintenance-section.tsx` | Vista Revisiones |
 | `frontend/src/components/restock-list.tsx` | Lista de colores que conviene pedir |
 | `frontend/src/components/spool-details.tsx` | Ficha de una bobina, con sus datos y acciones |
 | `frontend/src/color.ts` | Orden de las bobinas por color |
@@ -400,7 +405,8 @@ printers ──< print_jobs ──< job_usages >── spools
 
 - **Para qué sirve:** separar Biblioteca, Estadísticas y Trabajos, para que cada pantalla tenga un solo objetivo.
 - **Cómo:** cada vista es un enlace con su dirección (`#trabajos`), y `view.ts` muestra la que toca. Así funcionan el botón Atrás y los marcadores, sin instalar nada.
-- **Navegación:** en la cabecera flotante o, en el móvil, abajo. Un número avisa de los trabajos sin descontar.
+- **Navegación:** en la cabecera flotante o, en pantallas estrechas, abajo. Un número avisa de los trabajos sin descontar y de las revisiones que tocan.
+- **Después:** se añadió una cuarta vista, Revisiones (decisión 52).
 - **Alternativa:** un enrutador como React Router, útil con muchas páginas o direcciones con datos, pero excesivo para tres vistas.
 - **Trade-off:** al cambiar de vista se pierde lo que estaba desplegado, como el detalle de un trabajo.
 
@@ -503,6 +509,7 @@ printers ──< print_jobs ──< job_usages >── spools
 
 - **Para qué sirve:** saber cuánto ha costado lo impreso, en Estadísticas y sin destacar.
 - **Cómo:** cuesta lo gastado, no la bobina entera: 100 g de una bobina de 1000 g y 20 € son 2 €. Los trabajos sin bobina, como los ya contados, usan el precio medio por gramo de las bobinas que hay.
+- **En cada trabajo:** se ve su coste aproximado bajo los gramos. La regla está una sola vez, en `db/costs.py`: el total de Estadísticas es la suma de los trabajos que han gastado filamento.
 - **Lo pagado por las bobinas** aparece aparte: es la suma de sus precios, archivadas incluidas y eliminadas no.
 - **Alternativa:** enseñar solo lo pagado; más simple, pero cuenta filamento sin usar.
 - **Trade-off:** es una estimación si hay muchos trabajos sin bobina o bobinas sin precio.
@@ -515,3 +522,14 @@ printers ──< print_jobs ──< job_usages >── spools
 - **Total en Estadísticas:** suma todos los trabajos de la lista, también los fallidos y los que están sin descontar.
 - **Alternativa:** guardar los minutos ya calculados; ahorra una resta, pero se pierde la hora de inicio.
 - **Trade-off:** incluye las pausas. Los trabajos añadidos a mano no la tienen.
+
+### 52. Recordatorios de las revisiones
+**Aplicada · 2026-12-29**
+
+- **Para qué sirve:** saber cuándo toca cada revisión que recomienda Bambu Lab, qué hay que hacer y dónde está la guía oficial.
+- **Cómo:** la lista está en `domain/maintenance.py`, con los plazos de la wiki de la P2S. El uso sale del historial: días, horas impresas o gramos, según la revisión. En la base de datos solo se guardan los días en que se hizo cada una.
+- **Plazos según el uso:** los de los ejes dependen de las horas de impresión al día, calculadas con los últimos 60 días. Si Bambu Lab da un margen, se avisa al principio.
+- **Sin marcar:** se cuenta desde el primer día con la impresora. Es un dato obligatorio al configurarla; si falta en una guardada antes, se pide al entrar en Revisiones y, mientras tanto, se cuenta desde el primer trabajo.
+- **Historial:** cada revisión guarda todas sus fechas, una por día como máximo, y el plazo cuenta desde la más reciente. Una fecha puesta por error se borra de verdad: no afecta al stock, así que no necesita la auditoría de los gramos.
+- **Alternativas:** guardar la lista en la base de datos, para editarla desde la aplicación, a cambio de más pantallas; o avisar con Windows, que exige un programa siempre abierto.
+- **Trade-off:** el aviso solo se ve al abrir la aplicación. Si Bambu Lab cambia un plazo, hay que cambiarlo en el código. Lo impreso antes del primer trabajo del historial no cuenta para la cuchilla ni el filtro.

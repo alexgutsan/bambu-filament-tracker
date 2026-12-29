@@ -1,6 +1,6 @@
 """Rutas del resumen: lo que queda, el gasto, el ranking y qué reponer."""
 
-from decimal import ROUND_HALF_UP, Decimal
+from decimal import Decimal
 
 from fastapi import APIRouter
 from pydantic import BaseModel
@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session
 
 from app.api.dependencies import SessionDep
 from app.db import ledger
+from app.db.costs import cost_by_job, round_money
 from app.db.models import JobUsage, PrintJob, Spool, StockStatus
 
 router = APIRouter(prefix="/api/summary", tags=["Resumen"])
@@ -26,7 +27,7 @@ class Summary(BaseModel):
     initial_grams: Decimal  # Lo que tenían esas bobinas al empezar.
     job_count: int
     total_grams: Decimal
-    # Lo que costó el filamento gastado; None si ninguna bobina tiene precio.
+    # Lo que costó el filamento gastado; None si no hay trabajos o precios.
     money_spent: Decimal | None
     spools_price: Decimal | None  # Lo pagado por las bobinas, gastadas o no.
     print_minutes: int  # Tiempo de todas las impresiones, también las fallidas.
@@ -68,33 +69,12 @@ def spent() -> ColumnElement[bool]:
     )
 
 
-def money_spent(session: Session, total_grams: Decimal) -> Decimal | None:
-    """Calcula lo que costó el filamento gastado, no lo que costaron las bobinas.
-
-    Si se sabe de qué bobina salió, se usa su precio por gramo. Para el resto,
-    como los trabajos ya contados, el precio medio de las bobinas que tienes.
-    """
-    taken = ledger.grams_by_job_and_spool()
-    rows = session.execute(
-        select(Spool, taken.c.delta_grams)
-        .join(taken, taken.c.spool_id == Spool.id)
-        .where(Spool.price.is_not(None))
-    )
-    money = known_grams = Decimal(0)
-    for spool, delta in rows:
-        money += -delta * spool.price / spool.initial_grams
-        known_grams -= delta
-
-    price, grams = session.execute(
-        select(func.sum(Spool.price), func.sum(Spool.initial_grams)).where(
-            Spool.price.is_not(None), Spool.deleted_at.is_(None)
-        )
-    ).one()
-    if price is not None:
-        money += (total_grams - known_grams) * price / grams
-    elif known_grams == 0:
-        return None
-    return money.quantize(Decimal("0.01"), ROUND_HALF_UP)
+def money_spent(session: Session) -> Decimal | None:
+    """Lo que costó el filamento gastado, no lo que costaron las bobinas."""
+    costs = cost_by_job(session)
+    job_ids = session.scalars(select(PrintJob.id).where(spent()))
+    known = [cost for job_id in job_ids if (cost := costs.get(job_id)) is not None]
+    return round_money(sum(known)) if known else None
 
 
 @router.get("")
@@ -129,7 +109,7 @@ def get_summary(session: SessionDep) -> Summary:
         initial_grams=initial or Decimal(0),
         job_count=job_count,
         total_grams=total,
-        money_spent=money_spent(session, total),
+        money_spent=money_spent(session),
         spools_price=spools_price,
         print_minutes=print_minutes,
     )

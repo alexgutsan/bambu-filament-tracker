@@ -1,7 +1,12 @@
 import { AnimatePresence, motion } from "motion/react";
 import { useState } from "react";
 import { api, type Job, type Spool, type Usage } from "../api";
-import { formatDayAndTime, formatDuration, formatGrams } from "../format";
+import {
+  formatDayAndTime,
+  formatDuration,
+  formatGrams,
+  formatPrice,
+} from "../format";
 import { buttonStyles, cardStyle } from "../styles";
 import { AdjustForm } from "./adjust-form";
 import { ApplyForm } from "./apply-form";
@@ -87,6 +92,11 @@ export function JobRow({ job, spools, onChange }: JobRowProps) {
           </span>
           <span className="font-semibold tabular-nums sm:text-right">
             {formatGrams(job.total_grams)}
+            {job.cost !== null && (
+              <span className="block text-sm font-normal text-texto-suave">
+                ≈ {formatPrice(job.cost)}
+              </span>
+            )}
           </span>
           <span
             className={`rounded-full px-3 py-1 text-sm font-medium sm:justify-self-end ${status.style}`}
@@ -139,6 +149,11 @@ export function JobRow({ job, spools, onChange }: JobRowProps) {
                   {job.stock_status === "skipped" && (
                     <p className="text-sm text-texto-suave">
                       Tus bobinas ya lo tenían en cuenta: no se ha descontado.
+                    </p>
+                  )}
+                  {job.cost !== null && !applied && (
+                    <p className="text-sm text-texto-suave">
+                      Coste estimado con el precio medio de tus bobinas.
                     </p>
                   )}
                 </div>

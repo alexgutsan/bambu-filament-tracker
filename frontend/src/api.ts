@@ -5,7 +5,12 @@ export type Printer = {
   id: number;
   name: string;
   model: string;
+  /** Primer día con ella. null en las guardadas antes de pedir este dato. */
+  acquired_on: string | null;
 };
+
+/** Lo que se envía al guardar una impresora: la fecha es obligatoria. */
+export type PrinterData = { name: string; model: string; acquired_on: string };
 
 export type SpoolDetails = {
   material: string;
@@ -52,6 +57,8 @@ export type Job = {
   result: "success" | "failed" | "cancelled";
   stock_status: "pending" | "applied" | "reverted" | "skipped";
   total_grams: string;
+  /** Coste aproximado del filamento; null si ninguna bobina tiene precio. */
+  cost: string | null;
   usages: Usage[];
   /** Lo que tiene descontado ahora mismo de cada bobina. */
   taken: { spool_name: string; grams: string }[];
@@ -88,6 +95,33 @@ export type ColorToRestock = {
   color_hex: string;
   remaining_grams: string;
   job_count: number;
+};
+
+/** Una vez que se hizo una revisión. */
+export type MaintenanceDone = { id: number; done_on: string };
+
+/** Una revisión de la impresora. Python calcula cuándo toca. */
+export type MaintenanceTask = {
+  id: string;
+  name: string;
+  /** El plazo que recomienda Bambu Lab, en palabras. */
+  every: string;
+  steps: string[];
+  url: string;
+  /** Días en que se hizo, primero el más reciente. */
+  history: MaintenanceDone[];
+  /** Parte del plazo que ha pasado: 1 es que ya toca. */
+  progress: number;
+  status: "ok" | "soon" | "due";
+  remaining: string;
+};
+
+export type Maintenance = {
+  guide_url: string;
+  hours_per_day: number;
+  /** Desde cuándo cuenta una revisión que nunca se ha hecho. */
+  counted_from: string;
+  tasks: MaintenanceTask[];
 };
 
 /** Resultado de traer el historial de Bambu Lab. */
@@ -156,10 +190,19 @@ export const api = {
   listRestock: () => request<ColorToRestock[]>("/summary/restock"),
 
   listPrinters: () => request<Printer[]>("/printers"),
-  createPrinter: (data: { name: string; model: string }) =>
+  createPrinter: (data: PrinterData) =>
     request<Printer>("/printers", "POST", data),
-  updatePrinter: (id: number, data: { name: string; model: string }) =>
+  updatePrinter: (id: number, data: PrinterData) =>
     request<Printer>(`/printers/${id}`, "PUT", data),
+
+  getMaintenance: (printerId: number) =>
+    request<Maintenance>(`/printers/${printerId}/maintenance`),
+  deleteMaintenance: (printerId: number, doneId: number) =>
+    request<void>(`/printers/${printerId}/maintenance/${doneId}`, "DELETE"),
+  addMaintenance: (printerId: number, taskId: string, doneOn: string) =>
+    request<void>(`/printers/${printerId}/maintenance/${taskId}`, "POST", {
+      done_on: doneOn,
+    }),
 
   getBambuConnection: () => request<{ connected: boolean }>("/bambu"),
   sendBambuCode: (email: string) =>

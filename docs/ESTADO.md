@@ -17,7 +17,8 @@ Punto de partida para continuar. Última actualización: 2026-12-29.
 | Trabajos: traer de Bambu Lab, añadir a mano, descontar, marcar como ya contados, ajustar, revertir y eliminar | Hecho |
 | Estadísticas: lo que queda, lo gastado en gramos y en dinero, lo pagado por las bobinas, las horas de impresión, qué reponer y rankings de colores | Hecho |
 | Bobinas repetidas agrupadas por color, con aviso cuando queda poco | Hecho |
-| Interfaz en tres vistas, con un mueble por material | Hecho |
+| Recordatorios de las revisiones de la impresora, con su historial y enlaces a la guía oficial | Hecho |
+| Interfaz en cuatro vistas, con un mueble por material | Hecho |
 | Conexión con la nube de Bambu Lab | Hecho y probado con la cuenta real |
 | Un único programa de Windows | **Pendiente**, después del MVP |
 
@@ -49,6 +50,7 @@ FastAPI servirá la interfaz ya compilada y PyInstaller lo reunirá todo en un p
 - **Reglas de stock:** `backend/app/db/ledger.py`. Es el único archivo que cambia gramos.
 - **Protección frente a otras webs:** `backend/app/main.py`
 - **Rutas:** `backend/app/api/`
+- **Revisiones de la impresora (plazos, pasos y enlaces):** `backend/app/domain/maintenance.py`
 - **Conexión con Bambu Lab:** `backend/app/connectors/bambu_cloud.py`
 - **Vistas y piezas visuales:** `frontend/src/components/`
 - **Colores y medidas de los muebles:** `frontend/src/index.css`
@@ -60,5 +62,7 @@ FastAPI servirá la interfaz ya compilada y PyInstaller lo reunirá todo en un p
 - Animaciones, pero sin grandes zonas del color de la bobina ni listas que se recorran hacia los lados.
 
 ## Limitaciones conocidas
-- El dinero gastado es aproximado: los trabajos sin bobina usan el precio medio de las que hay.
+- Las revisiones se avisan solo al abrir la aplicación. Sus plazos se consultaron el 2026-12-29 mediante un buscador, porque la wiki no permite la lectura automática: conviene comprobarlos en los enlaces.
+- La revisión del desecante sigue la guía del AMS 2 Pro. Falta confirmar qué AMS tienes.
+- El dinero gastado, también el de cada trabajo, es aproximado: los trabajos sin bobina usan el precio medio de las que hay. Solo cuenta el filamento, no la luz ni el desgaste.
 - La interfaz no tiene tests automáticos: se comprobó con un recorrido en Chrome. Las reglas de stock sí tienen tests en Python.

@@ -1,6 +1,9 @@
 // Formato español para números y fechas.
 
 const number = new Intl.NumberFormat("es-ES", { maximumFractionDigits: 2 });
+const oneDecimal = new Intl.NumberFormat("es-ES", {
+  maximumFractionDigits: 1,
+});
 const euros = new Intl.NumberFormat("es-ES", {
   style: "currency",
   currency: "EUR",
@@ -18,6 +21,7 @@ const percent = new Intl.NumberFormat("es-ES", {
 
 /** Convierte una parte de 1 en porcentaje: 0.25 pasa a "25 %". */
 export const formatShare = (value: number) => percent.format(value);
+export const formatNumber = (value: number) => oneDecimal.format(value);
 export const formatGrams = (value: string) =>
   `${number.format(Number(value))} g`;
 export const formatJobs = (count: number) =>
@@ -25,6 +29,8 @@ export const formatJobs = (count: number) =>
 export const formatSpools = (count: number) =>
   count === 1 ? "1 bobina" : `${count} bobinas`;
 export const formatPrice = (value: string) => euros.format(Number(value));
+/** La fecha de hoy como la piden los campos: 2026-12-29. "sv" usa ese formato. */
+export const today = () => new Date().toLocaleDateString("sv");
 // Se añade la hora local para que una fecha sin hora no cambie de día.
 export const formatDay = (value: string) =>
   day.format(new Date(`${value}T00:00`));

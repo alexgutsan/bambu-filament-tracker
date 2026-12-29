@@ -9,7 +9,7 @@ from fastapi.middleware.trustedhost import TrustedHostMiddleware
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 
-from app.api import bambu, jobs, printers, spools, summary
+from app.api import bambu, jobs, maintenance, printers, spools, summary
 from app.db.database import create_db_engine, database_path, upgrade_database
 from app.domain.consumption import MissingGramsError, NotFoundError, StockError
 
@@ -50,6 +50,7 @@ app.include_router(spools.router)
 app.include_router(jobs.router)
 app.include_router(summary.router)
 app.include_router(bambu.router)
+app.include_router(maintenance.router)
 
 
 @app.exception_handler(StockError)
