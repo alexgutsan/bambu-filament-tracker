@@ -1,5 +1,5 @@
 import { useState } from "react";
-import type { Spool } from "../api";
+import type { ColorToRestock, ColorUse, Spool } from "../api";
 import { colorOrder } from "../color";
 import { buttonStyles, titleStyle } from "../styles";
 import { Icon } from "./icon";
@@ -21,10 +21,15 @@ function groupByMaterial(spools: Spool[]): [string, Spool[]][] {
   );
 }
 
-type LibraryProps = { spools: Spool[]; onChange: () => Promise<void> };
+type LibraryProps = {
+  spools: Spool[];
+  colors: ColorUse[];
+  restock: ColorToRestock[];
+  onChange: () => Promise<void>;
+};
 
 /** Biblioteca: las estanterías y la ficha de la bobina que se elija. */
-export function Library({ spools, onChange }: LibraryProps) {
+export function Library({ spools, colors, restock, onChange }: LibraryProps) {
   const [selectedId, setSelectedId] = useState<number | null>(null);
   const [adding, setAdding] = useState(false);
   const [showArchived, setShowArchived] = useState(false);
@@ -38,6 +43,9 @@ export function Library({ spools, onChange }: LibraryProps) {
   const groups = groupByMaterial(visible);
   // Si se archiva o elimina la elegida, deja de encontrarse y su ficha se cierra.
   const selected = visible.find((spool) => spool.id === selectedId);
+  // Trabajos de cada color y colores que conviene reponer, para las etiquetas.
+  const jobCounts = new Map(colors.map((c) => [c.color_key, c.job_count]));
+  const lowColors = new Set(restock.map((c) => c.color_key));
 
   return (
     <section aria-label="Biblioteca de bobinas">
@@ -88,6 +96,8 @@ export function Library({ spools, onChange }: LibraryProps) {
               key={material}
               material={material}
               spools={group}
+              jobCounts={jobCounts}
+              lowColors={lowColors}
               onSelect={(spool) => setSelectedId(spool.id)}
             />
           ))}
@@ -109,6 +119,10 @@ export function Library({ spools, onChange }: LibraryProps) {
       {selected && (
         <SpoolDetails
           spool={selected}
+          sameColor={visible
+            .filter((spool) => spool.color_key === selected.color_key)
+            .sort((a, b) => a.id - b.id)}
+          onSelect={(spool) => setSelectedId(spool.id)}
           onClose={() => setSelectedId(null)}
           onChange={onChange}
         />

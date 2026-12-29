@@ -13,12 +13,21 @@ import { SpoolForm } from "./spool-form";
 
 type SpoolDetailsProps = {
   spool: Spool;
+  /** Todas las bobinas de ese color, incluida esta. */
+  sameColor: Spool[];
+  onSelect: (spool: Spool) => void;
   onClose: () => void;
   onChange: () => Promise<void>;
 };
 
 /** Ficha de una bobina, con sus datos y acciones. */
-export function SpoolDetails({ spool, onClose, onChange }: SpoolDetailsProps) {
+export function SpoolDetails({
+  spool,
+  sameColor,
+  onSelect,
+  onClose,
+  onChange,
+}: SpoolDetailsProps) {
   // Qué ventana está abierta; null si no hay ninguna.
   const [open, setOpen] = useState<
     "edit" | "correct" | "history" | "delete" | null
@@ -64,6 +73,28 @@ export function SpoolDetails({ spool, onClose, onChange }: SpoolDetailsProps) {
       title={`${spool.material.toUpperCase()} ${spool.color_name}`}
       onClose={onClose}
     >
+      {sameColor.length > 1 && (
+        <div className="mt-4">
+          <p className="text-sm text-texto-suave">
+            Tienes {sameColor.length} bobinas de este color. Elige una:
+          </p>
+          <div className="mt-2 flex flex-wrap gap-2">
+            {sameColor.map((other) => (
+              <button
+                key={other.id}
+                onClick={() => onSelect(other)}
+                aria-pressed={other.id === spool.id}
+                className="cursor-pointer rounded-2xl border-2 border-borde px-3 py-1.5 text-left text-sm transition-colors hover:border-acento aria-pressed:border-acento aria-pressed:bg-arena"
+              >
+                <span className="block font-semibold">{other.brand}</span>
+                <span className="block text-texto-suave tabular-nums">
+                  {formatGrams(other.remaining_grams)}
+                </span>
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
       <div className="mt-5 flex flex-col items-center gap-6 sm:flex-row">
         <Spool3D
           size={190}

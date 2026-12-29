@@ -1,4 +1,4 @@
-"""Rutas del resumen: cuánto queda, en qué se ha gastado y qué colores se usan más."""
+"""Rutas del resumen: lo que queda, el gasto, el ranking y qué reponer."""
 
 from decimal import Decimal
 
@@ -12,6 +12,9 @@ from app.db.models import JobUsage, PrintJob, Spool, StockStatus
 from app.domain.consumption import Consumption
 
 router = APIRouter(prefix="/api/summary", tags=["Resumen"])
+
+# Conviene reponer un color cuando queda esta parte de una bobina, o menos.
+RESTOCK_SHARE = Decimal("0.25")
 
 
 class Summary(BaseModel):
@@ -28,11 +31,23 @@ class Summary(BaseModel):
 class ColorUse(BaseModel):
     """Un puesto del ranking de colores."""
 
+    color_key: str
     material: str
     color_name: str
     color_hex: str
     job_count: int
     total_grams: Decimal
+
+
+class ColorToRestock(BaseModel):
+    """Un color que conviene pedir."""
+
+    color_key: str
+    material: str
+    color_name: str
+    color_hex: str
+    remaining_grams: Decimal
+    job_count: int
 
 
 @router.get("")
@@ -87,18 +102,16 @@ def rank_colors(session: SessionDep) -> list[ColorUse]:
         .order_by(Spool.id)
     ).all()
 
-    # Varias bobinas de «PLA Negro» son el mismo color, aunque una se escribiera
-    # «pla negro».
-    groups: dict[tuple[str, str], list] = {}
+    groups: dict[str, list] = {}
     for row in rows:
-        key = (row.Spool.material.casefold(), row.Spool.color_name.casefold())
-        groups.setdefault(key, []).append(row)
+        groups.setdefault(row.Spool.color_key, []).append(row)
 
     ranking = []
     for group in groups.values():
         newest = group[-1].Spool  # Da el nombre y el tono que se muestran.
         ranking.append(
             ColorUse(
+                color_key=newest.color_key,
                 material=newest.material,
                 color_name=newest.color_name,
                 color_hex=newest.color_hex,
@@ -109,3 +122,41 @@ def rank_colors(session: SessionDep) -> list[ColorUse]:
             )
         )
     return sorted(ranking, key=lambda c: (c.job_count, c.total_grams), reverse=True)
+
+
+@router.get("/restock")
+def list_restock(session: SessionDep) -> list[ColorToRestock]:
+    """Colores que conviene pedir, primero los que se usan en más trabajos.
+
+    Suma todas las bobinas en uso de cada color. Las archivadas cuentan como
+    terminadas, y las eliminadas no cuentan: así se quita un color de la lista.
+    """
+    spools = session.scalars(
+        select(Spool).where(Spool.deleted_at.is_(None)).order_by(Spool.id)
+    )
+    groups: dict[str, list[Spool]] = {}
+    for spool in spools:
+        groups.setdefault(spool.color_key, []).append(spool)
+    job_counts = {color.color_key: color.job_count for color in rank_colors(session)}
+
+    restock = []
+    for key, group in groups.items():
+        remaining = sum(
+            (spool.remaining_grams for spool in group if not spool.is_archived),
+            Decimal(0),
+        )
+        full_spool = max(spool.initial_grams for spool in group)
+        if remaining <= full_spool * RESTOCK_SHARE:
+            newest = group[-1]
+            restock.append(
+                ColorToRestock(
+                    color_key=key,
+                    material=newest.material,
+                    color_name=newest.color_name,
+                    color_hex=newest.color_hex,
+                    remaining_grams=remaining,
+                    job_count=job_counts.get(key, 0),
+                )
+            )
+    # El signo menos ordena los trabajos de más a menos.
+    return sorted(restock, key=lambda c: (-c.job_count, c.remaining_grams))

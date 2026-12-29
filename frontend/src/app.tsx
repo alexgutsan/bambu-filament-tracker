@@ -2,6 +2,7 @@ import { motion } from "motion/react";
 import { useCallback, useEffect, useState } from "react";
 import {
   api,
+  type ColorToRestock,
   type ColorUse,
   type Job,
   type Printer,
@@ -13,6 +14,7 @@ import { JobsSection } from "./components/jobs-section";
 import { Library } from "./components/library";
 import { Navigation } from "./components/navigation";
 import { PrinterButton } from "./components/printer-button";
+import { RestockList } from "./components/restock-list";
 import { SummaryPanel } from "./components/summary-panel";
 import { buttonStyles, titleStyle } from "./styles";
 import { useView } from "./view";
@@ -23,6 +25,7 @@ type Data = {
   jobs: Job[];
   summary: Summary;
   colors: ColorUse[];
+  restock: ColorToRestock[];
 };
 
 /** Aplicación: carga los datos y muestra la cabecera y la vista elegida. */
@@ -41,9 +44,10 @@ export function App() {
         api.listJobs(),
         api.getSummary(),
         api.rankColors(),
+        api.listRestock(),
       ])
-        .then(([printers, spools, jobs, summary, colors]) => {
-          setData({ printers, spools, jobs, summary, colors });
+        .then(([printers, spools, jobs, summary, colors, restock]) => {
+          setData({ printers, spools, jobs, summary, colors, restock });
           setError("");
         })
         .catch((problem: Error) => setError(problem.message)),
@@ -104,12 +108,18 @@ export function App() {
           transition={{ duration: 0.35, ease: "easeOut" }}
         >
           {view === "biblioteca" && (
-            <Library spools={data.spools} onChange={reload} />
+            <Library
+              spools={data.spools}
+              colors={data.colors}
+              restock={data.restock}
+              onChange={reload}
+            />
           )}
           {view === "estadisticas" && (
             <>
               <h2 className={titleStyle}>Estadísticas</h2>
               <SummaryPanel summary={data.summary} />
+              <RestockList colors={data.restock} />
               <ColorRanking colors={data.colors} />
             </>
           )}

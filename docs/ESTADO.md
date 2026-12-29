@@ -15,7 +15,8 @@ Punto de partida para continuar. Última actualización: 2026-12-29.
 | Impresora: guardar nombre y modelo | Hecho |
 | Bobinas: crear, editar, corregir gramos, archivar, eliminar y ver su historial | Hecho |
 | Trabajos: importar desde JSON, descontar, ajustar, revertir y eliminar | Hecho |
-| Estadísticas: lo que queda, en qué se gasta y ranking de colores | Hecho |
+| Estadísticas: lo que queda, en qué se gasta, qué reponer y ranking de colores | Hecho |
+| Bobinas repetidas agrupadas por color, con aviso cuando queda poco | Hecho |
 | Interfaz en tres vistas, con un mueble por material | Hecho |
 | Conexión con la P2S real | **Pendiente** |
 | Un único programa de Windows | **Pendiente**, después del MVP |

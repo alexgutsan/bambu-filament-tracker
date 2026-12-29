@@ -33,6 +33,7 @@ class SpoolRead(SpoolDetails):
     model_config = ConfigDict(from_attributes=True)
 
     id: int
+    color_key: str  # Permite juntar las bobinas del mismo color.
     remaining_grams: Decimal
     is_archived: bool
 

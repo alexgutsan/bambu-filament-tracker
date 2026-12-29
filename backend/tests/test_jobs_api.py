@@ -300,3 +300,51 @@ def test_el_ranking_junta_las_bobinas_del_mismo_color(imported):
     # Eliminar una bobina no cambia lo que se ha usado.
     client.delete(f"/api/spools/{old}")
     assert ranking(client) == [("negro", 1, "882.50")]
+
+
+# --- Reposición ---
+
+
+def restock(client) -> list[tuple]:
+    colors = client.get("/api/summary/restock").json()
+    return [(c["color_key"], float(c["remaining_grams"])) for c in colors]
+
+
+def correct(client, spool_id: int, grams: float) -> None:
+    body = {"actual_grams": grams, "reason": "Pesada"}
+    client.post(f"/api/spools/{spool_id}/corrections", json=body)
+
+
+def test_avisa_cuando_queda_un_cuarto_de_bobina(client):
+    black = new_spool(client, "Negro")
+    small = new_spool(client, "Rojo", 200)  # Pequeña, pero llena.
+
+    correct(client, black, 250.01)
+    assert restock(client) == []
+    correct(client, black, 250)
+    assert restock(client) == [("pla negro", 250)]
+    correct(client, small, 50)
+    assert restock(client) == [("pla rojo", 50), ("pla negro", 250)]
+
+    # Con otra bobina del mismo color, ya no hace falta pedir.
+    new_spool(client, "negro")
+    assert restock(client) == [("pla rojo", 50)]
+
+
+def test_un_color_archivado_esta_agotado_y_uno_eliminado_no_se_pide(client):
+    black = new_spool(client, "Negro")
+    client.put(f"/api/spools/{black}/archived", json={"is_archived": True})
+    assert restock(client) == [("pla negro", 0)]
+
+    client.delete(f"/api/spools/{black}")
+    assert restock(client) == []
+
+
+def test_primero_se_piden_los_colores_que_mas_se_usan(imported):
+    client = imported
+    black, red = new_spool(client, "Negro"), new_spool(client, "Rojo")
+    apply(client, find_job(client, "auriculares"), [black])
+    correct(client, black, 200)
+    correct(client, red, 10)
+
+    assert restock(client) == [("pla negro", 200), ("pla rojo", 10)]

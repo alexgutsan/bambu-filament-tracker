@@ -104,6 +104,14 @@ class Spool(Base):
     deleted_at: Mapped[datetime | None] = mapped_column(UtcDateTime)
     created_at: Mapped[datetime] = mapped_column(UtcDateTime, default=now)
 
+    @property
+    def color_key(self) -> str:
+        """Igual en todas las bobinas del mismo material y color.
+
+        No distingue mayúsculas: «PLA Negro» y «pla negro» son lo mismo.
+        """
+        return f"{self.material} {self.color_name}".casefold()
+
 
 class PrintJob(Base):
     """Trabajo de impresión importado."""

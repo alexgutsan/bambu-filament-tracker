@@ -41,7 +41,7 @@ printers ──< print_jobs ──< job_usages >── spools
 | `Abrir Bambu Tracker.bat` | Arranca la aplicación con doble clic, sin escribir comandos |
 | `backend/app/main.py` | Arranque del servidor; reúne las rutas |
 | `backend/app/api/` | Rutas de impresoras, bobinas y trabajos, y validación de lo que llega |
-| `backend/app/api/summary.py` | Calcula el resumen (lo que queda y en qué se ha gastado) y el ranking de colores |
+| `backend/app/api/summary.py` | Calcula el resumen (lo que queda y en qué se ha gastado), el ranking de colores y qué reponer |
 | `backend/app/connectors/json_file.py` | Lee trabajos de un archivo JSON |
 | `backend/app/domain/consumption.py` | Reglas de consumo en Python puro |
 | `backend/app/db/models.py` | Definición de las tablas |
@@ -67,6 +67,7 @@ printers ──< print_jobs ──< job_usages >── spools
 | `frontend/src/components/library.tsx` | Biblioteca: agrupa las bobinas por material y abre la ficha de la elegida |
 | `frontend/src/components/shelf.tsx` | Mueble de un material, con sus baldas y bobinas |
 | `frontend/src/components/color-ranking.tsx` | Ranking de los colores más usados |
+| `frontend/src/components/restock-list.tsx` | Lista de colores que conviene pedir |
 | `frontend/src/components/spool-details.tsx` | Ficha de una bobina, con sus datos y acciones |
 | `frontend/src/color.ts` | Orden de las bobinas por color |
 | `frontend/src/components/spool-3d.tsx` | Dibujo en 3D de una bobina |
@@ -394,3 +395,25 @@ printers ──< print_jobs ──< job_usages >── spools
 - **Navegación:** en la cabecera flotante o, en el móvil, abajo. Un número avisa de los trabajos sin descontar.
 - **Alternativa:** un enrutador como React Router, útil con muchas páginas o direcciones con datos, pero excesivo para tres vistas.
 - **Trade-off:** al cambiar de vista se pierde lo que estaba desplegado, como el detalle de un trabajo.
+
+### 40. Un hueco por color en los muebles
+**Aplicada · 2026-12-29**
+
+- **Para qué sirve:** ver cuántas bobinas hay de cada color sin llenar los muebles de repetidas.
+- **Cómo:** las del mismo material y color comparten hueco, con un número ("×3") y otra bobina asomando detrás. La etiqueta suma sus gramos. Delante va la menos llena, que suele ser la que se está gastando.
+- **Siguen siendo bobinas distintas:** cada una conserva su marca, precio, gramos e historial. En la ficha se elige cuál ver.
+- **Qué es el mismo color:** lo decide `color_key`, en Python, y es igual para los muebles, el ranking y la reposición. No distingue mayúsculas ni tiene en cuenta la marca.
+- **Los trabajos de la etiqueta son los del color,** como en el ranking, e incluyen bobinas anteriores. Los de cada bobina están en su ficha.
+- **Alternativa:** un hueco por bobina; se ve cada una, pero cuesta encontrar los colores.
+- **Trade-off:** "Negro" y "Negro mate" son colores distintos, así que hay que escribir el nombre igual.
+
+### 41. Cuándo conviene reponer un color
+**Aplicada · 2026-12-29**
+
+- **Para qué sirve:** saber qué pedir antes de quedarse sin filamento. Se avisa con una exclamación en el mueble y con una lista en Estadísticas.
+- **Regla:** entre todas las bobinas en uso de ese color queda un cuarto de bobina o menos (250 g si es de 1000 g). Se cambia en `RESTOCK_SHARE`, en `summary.py`.
+- **Por qué una parte y no unos gramos fijos:** una bobina de 200 g recién comprada no debe salir como gastada.
+- **Archivar y eliminar:** un color con todas sus bobinas archivadas sale como agotado. Si se eliminan, deja de pedirse.
+- **Orden:** primero los colores usados en más trabajos.
+- **Alternativa:** calcular cuántos días durará según el ritmo de gasto; más útil, pero necesita meses de historial.
+- **Trade-off:** también avisa de colores que quizá no se quieran volver a comprar.

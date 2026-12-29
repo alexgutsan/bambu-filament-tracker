@@ -45,6 +45,7 @@ def test_crear_una_bobina_guarda_todos_sus_datos(client, spool):
         "remaining_grams": "1000.00",
         "is_archived": False,
         "job_count": 0,
+        "color_key": "pla negro",
     }
 
     assert client.get("/api/spools").json() == [expected]

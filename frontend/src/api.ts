@@ -23,6 +23,8 @@ export type Spool = SpoolDetails & {
   id: number;
   remaining_grams: string;
   is_archived: boolean;
+  /** Igual en las bobinas del mismo material y color. */
+  color_key: string;
   /** En cuántos trabajos descontados ha participado. */
   job_count: number;
 };
@@ -68,11 +70,22 @@ export type Summary = {
 
 /** Un puesto del ranking de colores. */
 export type ColorUse = {
+  color_key: string;
   material: string;
   color_name: string;
   color_hex: string;
   job_count: number;
   total_grams: string;
+};
+
+/** Un color que conviene pedir. */
+export type ColorToRestock = {
+  color_key: string;
+  material: string;
+  color_name: string;
+  color_hex: string;
+  remaining_grams: string;
+  job_count: number;
 };
 
 export type Adjustment = {
@@ -130,6 +143,7 @@ async function request<T>(
 export const api = {
   getSummary: () => request<Summary>("/summary"),
   rankColors: () => request<ColorUse[]>("/summary/colors"),
+  listRestock: () => request<ColorToRestock[]>("/summary/restock"),
 
   listPrinters: () => request<Printer[]>("/printers"),
   createPrinter: (data: { name: string; model: string }) =>
