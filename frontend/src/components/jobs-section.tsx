@@ -1,9 +1,11 @@
 import { useState } from "react";
-import { api, type Job, type Printer, type Spool } from "../api";
+import { api, type Job, type JobGroup, type Printer, type Spool } from "../api";
 import { formatJobs } from "../format";
 import { buttonStyles, cardStyle, titleStyle } from "../styles";
 import { ConnectDialog } from "./connect-dialog";
 import { FormDialog } from "./form-dialog";
+import { GroupForm } from "./group-form";
+import { GroupRow } from "./group-row";
 import { Icon } from "./icon";
 import { JobRow } from "./job-row";
 import { ManualJobForm } from "./manual-job-form";
@@ -13,6 +15,7 @@ const BATCH = 30;
 
 type JobsSectionProps = {
   jobs: Job[];
+  groups: JobGroup[];
   spools: Spool[];
   printer: Printer | undefined;
   /** Si la cuenta de Bambu Lab está conectada. */
@@ -23,6 +26,7 @@ type JobsSectionProps = {
 /** Lista de trabajos y botones para traerlos. */
 export function JobsSection({
   jobs,
+  groups,
   spools,
   printer,
   connected,
@@ -31,9 +35,24 @@ export function JobsSection({
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
-  const [open, setOpen] = useState<"connect" | "add" | "skip" | null>(null);
+  const [open, setOpen] = useState<"connect" | "add" | "skip" | "group" | null>(
+    null,
+  );
   const [visible, setVisible] = useState(BATCH);
   const pending = jobs.filter((job) => job.stock_status === "pending").length;
+
+  // Filas de la lista: un trabajo suelto o un grupo con los suyos. Los trabajos
+  // vienen del más reciente al más antiguo, así que el grupo ocupa el sitio del
+  // último que se imprimió.
+  const rows = new Map<string, { group?: JobGroup; members: Job[] }>();
+  for (const job of jobs) {
+    const group = groups.find(({ id }) => id === job.group_id);
+    const key = group ? `grupo-${group.id}` : `trabajo-${job.id}`;
+    const row = rows.get(key);
+    if (row) row.members.push(job);
+    else rows.set(key, { group, members: [job] });
+  }
+  const canGroup = jobs.filter((job) => job.group_id === null).length > 1;
 
   async function bringJobs() {
     if (!printer) return;
@@ -70,6 +89,14 @@ export function JobsSection({
         </div>
         {printer && (
           <div className="flex flex-wrap items-center gap-2">
+            {canGroup && (
+              <button
+                onClick={() => setOpen("group")}
+                className={buttonStyles.secondary}
+              >
+                Agrupar
+              </button>
+            )}
             <button
               onClick={() => setOpen("add")}
               className={buttonStyles.secondary}
@@ -128,20 +155,33 @@ export function JobsSection({
         </p>
       ) : (
         <div className="mt-6 grid gap-3">
-          {jobs.slice(0, visible).map((job) => (
-            <JobRow
-              key={job.id}
-              job={job}
-              spools={spools}
-              onChange={onChange}
-            />
-          ))}
-          {jobs.length > visible && (
+          {[...rows]
+            .slice(0, visible)
+            .map(([key, { group, members }]) =>
+              group ? (
+                <GroupRow
+                  key={key}
+                  group={group}
+                  members={members}
+                  jobs={jobs}
+                  spools={spools}
+                  onChange={onChange}
+                />
+              ) : (
+                <JobRow
+                  key={key}
+                  job={members[0]}
+                  spools={spools}
+                  onChange={onChange}
+                />
+              ),
+            )}
+          {rows.size > visible && (
             <button
               onClick={() => setVisible(visible + BATCH)}
               className={`${buttonStyles.secondary} mt-3 justify-self-center`}
             >
-              Mostrar más ({jobs.length - visible})
+              Mostrar más ({rows.size - visible})
             </button>
           )}
         </div>
@@ -151,6 +191,13 @@ export function JobsSection({
         <ConnectDialog
           onClose={() => setOpen(null)}
           onConnected={() => void bringJobs()}
+        />
+      )}
+      {open === "group" && (
+        <GroupForm
+          jobs={jobs}
+          onClose={() => setOpen(null)}
+          onSaved={onChange}
         />
       )}
       {open === "add" && printer && (

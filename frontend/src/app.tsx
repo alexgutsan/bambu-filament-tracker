@@ -5,6 +5,7 @@ import {
   type ColorToRestock,
   type ColorUse,
   type Job,
+  type JobGroup,
   type Maintenance,
   type Printer,
   type Spool,
@@ -25,6 +26,7 @@ type Data = {
   printers: Printer[];
   spools: Spool[];
   jobs: Job[];
+  groups: JobGroup[];
   summary: Summary;
   colors: ColorUse[];
   restock: ColorToRestock[];
@@ -44,11 +46,12 @@ export function App() {
   // siempre muestra lo que hay de verdad en la base de datos.
   const reload = useCallback(async () => {
     try {
-      const [printers, spools, jobs, summary, colors, restock, bambu] =
+      const [printers, spools, jobs, groups, summary, colors, restock, bambu] =
         await Promise.all([
           api.listPrinters(),
           api.listSpools(),
           api.listJobs(),
+          api.listJobGroups(),
           api.getSummary(),
           api.rankColors(),
           api.listRestock(),
@@ -63,6 +66,7 @@ export function App() {
         printers,
         spools,
         jobs,
+        groups,
         summary,
         colors,
         restock,
@@ -157,6 +161,7 @@ export function App() {
           {view === "trabajos" && (
             <JobsSection
               jobs={data.jobs}
+              groups={data.groups}
               spools={data.spools}
               printer={data.printers[0]}
               connected={data.connected}

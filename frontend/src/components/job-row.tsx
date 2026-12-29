@@ -1,20 +1,15 @@
-import { AnimatePresence, motion } from "motion/react";
 import { useState } from "react";
 import { api, type Job, type Spool, type Usage } from "../api";
-import {
-  formatDayAndTime,
-  formatDuration,
-  formatGrams,
-  formatPrice,
-} from "../format";
-import { buttonStyles, cardStyle } from "../styles";
+import { formatDayAndTime, formatDuration, formatGrams } from "../format";
+import { buttonStyles } from "../styles";
 import { AdjustForm } from "./adjust-form";
 import { ApplyForm } from "./apply-form";
 import { ColorDot } from "./color-dot";
 import { DeleteJobForm } from "./delete-job-form";
+import { ExpandableRow } from "./expandable-row";
 import { Field } from "./field";
 import { FormDialog } from "./form-dialog";
-import { Icon, type IconName } from "./icon";
+import type { IconName } from "./icon";
 
 const resultView: Record<
   Job["result"],
@@ -45,7 +40,6 @@ export function JobRow({ job, spools, onChange }: JobRowProps) {
   const [open, setOpen] = useState<
     "apply" | "revert" | "skip" | "delete" | Usage | null
   >(null);
-  const [expanded, setExpanded] = useState(false);
   const close = () => setOpen(null);
   const result = resultView[job.result];
   const status = statusView[job.stock_status];
@@ -57,144 +51,103 @@ export function JobRow({ job, spools, onChange }: JobRowProps) {
     .join(", ");
 
   return (
-    <article className={`${cardStyle} min-w-0 overflow-hidden`}>
-      <button
-        onClick={() => setExpanded(!expanded)}
-        aria-expanded={expanded}
-        className="grid w-full cursor-pointer grid-cols-[2.75rem_1fr] items-center gap-x-4 gap-y-3 px-5 py-4 text-left transition-colors hover:bg-fondo/60 sm:grid-cols-[2.75rem_1fr_8rem_6rem_9rem] sm:gap-x-6 sm:px-6"
-      >
-        <span
-          className={`grid size-11 place-items-center rounded-2xl ${result.style}`}
-        >
-          <Icon name={result.icon} />
-        </span>
-        <span className="min-w-0">
-          <span className="block text-lg font-semibold break-words">
-            {job.name}
-          </span>
-          <span className="block text-sm text-texto-suave">
-            {result.text}, {formatDayAndTime(job.finished_at)}
-            {job.duration_minutes !== null && (
-              <span className="block">
-                {job.result === "success" ? "Tardó" : "Duró"}{" "}
-                {formatDuration(job.duration_minutes)}
+    <ExpandableRow
+      icon={result.icon}
+      iconStyle={result.style}
+      title={job.name}
+      info={
+        <>
+          {result.text}, {formatDayAndTime(job.finished_at)}
+          {job.duration_minutes !== null && (
+            <span className="block">
+              {job.result === "success" ? "Tardó" : "Duró"}{" "}
+              {formatDuration(job.duration_minutes)}
+            </span>
+          )}
+        </>
+      }
+      colors={job.usages.map((usage) => usage.color_hex)}
+      grams={job.total_grams}
+      cost={job.cost}
+      status={status}
+    >
+      <div className="px-5 pb-5 sm:px-6">
+        <ul className="divide-y divide-borde border-t border-borde">
+          {job.usages.map((usage) => (
+            <li key={usage.id} className="flex items-center gap-3 py-2">
+              <ColorDot color={usage.color_hex} />
+              <span className="min-w-0 flex-1 break-words">
+                {usage.filament}
               </span>
-            )}
-          </span>
-        </span>
-        {/* En el móvil van en una línea; en pantallas anchas, "contents" hace
-            que cada dato ocupe su propia columna. */}
-        <span className="col-start-2 flex flex-wrap items-center gap-3 sm:contents">
-          <span className="flex flex-wrap gap-1 sm:justify-end">
-            {job.usages.map((usage) => (
-              <ColorDot key={usage.id} color={usage.color_hex} />
-            ))}
-          </span>
-          <span className="font-semibold tabular-nums sm:text-right">
-            {formatGrams(job.total_grams)}
-            {job.cost !== null && (
-              <span className="block text-sm font-normal text-texto-suave">
-                ≈ {formatPrice(job.cost)}
+              <span className="font-medium whitespace-nowrap tabular-nums">
+                {formatGrams(usage.grams)}
               </span>
+              {applied && (
+                <button
+                  onClick={() => setOpen(usage)}
+                  aria-label={`Ajustar ${usage.filament}`}
+                  className={buttonStyles.text}
+                >
+                  Ajustar
+                </button>
+              )}
+            </li>
+          ))}
+        </ul>
+
+        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-borde pt-3">
+          <div className="min-w-0">
+            {takenFrom && (
+              <p className="text-sm text-texto-suave">
+                Descontado de {takenFrom}
+              </p>
             )}
-          </span>
-          <span
-            className={`rounded-full px-3 py-1 text-sm font-medium sm:justify-self-end ${status.style}`}
-          >
-            {status.text}
-          </span>
-        </span>
-      </button>
-
-      <AnimatePresence initial={false}>
-        {expanded && (
-          <motion.div
-            className="overflow-hidden"
-            initial={{ height: 0, opacity: 0 }}
-            animate={{ height: "auto", opacity: 1 }}
-            exit={{ height: 0, opacity: 0 }}
-            transition={{ duration: 0.25, ease: "easeOut" }}
-          >
-            <div className="px-5 pb-5 sm:px-6">
-              <ul className="divide-y divide-borde border-t border-borde">
-                {job.usages.map((usage) => (
-                  <li key={usage.id} className="flex items-center gap-3 py-2">
-                    <ColorDot color={usage.color_hex} />
-                    <span className="min-w-0 flex-1 break-words">
-                      {usage.filament}
-                    </span>
-                    <span className="font-medium whitespace-nowrap tabular-nums">
-                      {formatGrams(usage.grams)}
-                    </span>
-                    {applied && (
-                      <button
-                        onClick={() => setOpen(usage)}
-                        aria-label={`Ajustar ${usage.filament}`}
-                        className={buttonStyles.text}
-                      >
-                        Ajustar
-                      </button>
-                    )}
-                  </li>
-                ))}
-              </ul>
-
-              <div className="flex flex-wrap items-center justify-between gap-3 border-t border-borde pt-3">
-                <div className="min-w-0">
-                  {takenFrom && (
-                    <p className="text-sm text-texto-suave">
-                      Descontado de {takenFrom}
-                    </p>
-                  )}
-                  {job.stock_status === "skipped" && (
-                    <p className="text-sm text-texto-suave">
-                      Tus bobinas ya lo tenían en cuenta: no se ha descontado.
-                    </p>
-                  )}
-                  {job.cost !== null && !applied && (
-                    <p className="text-sm text-texto-suave">
-                      Coste estimado con el precio medio de tus bobinas.
-                    </p>
-                  )}
-                </div>
-                <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
-                  <button
-                    onClick={() => setOpen("delete")}
-                    className={buttonStyles.textDanger}
-                  >
-                    Eliminar
-                  </button>
-                  {job.stock_status === "pending" && (
-                    <button
-                      onClick={() => setOpen("skip")}
-                      className={buttonStyles.secondary}
-                    >
-                      Ya contado
-                    </button>
-                  )}
-                  {applied ? (
-                    <button
-                      onClick={() => setOpen("revert")}
-                      className={buttonStyles.secondary}
-                    >
-                      Revertir descuento
-                    </button>
-                  ) : (
-                    <button
-                      onClick={() => setOpen("apply")}
-                      className={buttonStyles.primary}
-                    >
-                      {job.stock_status === "reverted"
-                        ? "Volver a descontar"
-                        : "Descontar"}
-                    </button>
-                  )}
-                </div>
-              </div>
-            </div>
-          </motion.div>
-        )}
-      </AnimatePresence>
+            {job.stock_status === "skipped" && (
+              <p className="text-sm text-texto-suave">
+                Tus bobinas ya lo tenían en cuenta: no se ha descontado.
+              </p>
+            )}
+            {job.cost !== null && !applied && (
+              <p className="text-sm text-texto-suave">
+                Coste estimado con el precio medio de tus bobinas.
+              </p>
+            )}
+          </div>
+          <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
+            <button
+              onClick={() => setOpen("delete")}
+              className={buttonStyles.textDanger}
+            >
+              Eliminar
+            </button>
+            {job.stock_status === "pending" && (
+              <button
+                onClick={() => setOpen("skip")}
+                className={buttonStyles.secondary}
+              >
+                Ya contado
+              </button>
+            )}
+            {applied ? (
+              <button
+                onClick={() => setOpen("revert")}
+                className={buttonStyles.secondary}
+              >
+                Revertir descuento
+              </button>
+            ) : (
+              <button
+                onClick={() => setOpen("apply")}
+                className={buttonStyles.primary}
+              >
+                {job.stock_status === "reverted"
+                  ? "Volver a descontar"
+                  : "Descontar"}
+              </button>
+            )}
+          </div>
+        </div>
+      </div>
 
       {open === "delete" && (
         <DeleteJobForm job={job} onClose={close} onSaved={onChange} />
@@ -243,6 +196,6 @@ export function JobRow({ job, spools, onChange }: JobRowProps) {
       {typeof open === "object" && open !== null && (
         <AdjustForm usage={open} onClose={close} onSaved={onChange} />
       )}
-    </article>
+    </ExpandableRow>
   );
 }

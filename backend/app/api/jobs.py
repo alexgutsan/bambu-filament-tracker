@@ -43,6 +43,7 @@ class JobRead(BaseModel):
     duration_minutes: int | None
     result: PrintResult
     stock_status: StockStatus
+    group_id: int | None
     total_grams: Decimal
     # Coste aproximado del filamento; None si ninguna bobina tiene precio.
     cost: Decimal | None
@@ -125,6 +126,7 @@ def list_jobs(session: SessionDep):
             duration_minutes=job.duration_minutes,
             result=job.result,
             stock_status=job.stock_status,
+            group_id=job.group_id,
             total_grams=sum(usage.grams for usage in job.usages),
             cost=None if (cost := costs.get(job.id)) is None else round_money(cost),
             usages=[UsageRead.model_validate(usage) for usage in job.usages],

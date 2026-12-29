@@ -129,6 +129,15 @@ class Spool(Base):
         return f"{self.material} {self.color_name}".casefold()
 
 
+class JobGroup(Base):
+    """Varias impresiones que forman una misma cosa. Solo sirve para informar."""
+
+    __tablename__ = "job_groups"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    name: Mapped[str]
+
+
 class PrintJob(Base):
     """Trabajo de impresión importado."""
 
@@ -149,6 +158,8 @@ class PrintJob(Base):
     stock_status: Mapped[StockStatus] = mapped_column(
         text_enum(StockStatus), default=StockStatus.PENDING
     )
+    # Vacío si el trabajo va suelto. No puede estar en dos grupos.
+    group_id: Mapped[int | None] = mapped_column(ForeignKey("job_groups.id"))
     # Con fecha, el trabajo está eliminado, igual que en las bobinas.
     deleted_at: Mapped[datetime | None] = mapped_column(UtcDateTime)
     created_at: Mapped[datetime] = mapped_column(UtcDateTime, default=now)

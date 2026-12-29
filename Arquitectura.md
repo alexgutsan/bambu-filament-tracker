@@ -31,6 +31,7 @@ printers ──< print_jobs ──< job_usages >── spools
 | `printers` | Impresoras. El estado de la conexión no se guarda: se consultará en directo |
 | `spools` | Bobinas y sus gramos restantes |
 | `print_jobs` | Trabajos importados y si están pendientes, descontados, revertidos o ya contados |
+| `job_groups` | Nombre de cada grupo de trabajos. Cada trabajo guarda a cuál pertenece |
 | `job_usages` | Gramos y color de cada filamento de un trabajo |
 | `stock_ledger` | Movimientos de cada bobina |
 | `maintenance_done` | Días en que se hizo cada revisión de una impresora |
@@ -49,6 +50,7 @@ printers ──< print_jobs ──< job_usages >── spools
 | `backend/app/api/bambu.py` | Rutas para conectar y desconectar la cuenta |
 | `backend/app/domain/consumption.py` | Reglas de consumo en Python puro |
 | `backend/app/domain/maintenance.py` | Revisiones de la impresora: plazos, pasos y enlaces oficiales |
+| `backend/app/api/groups.py` | Agrupa trabajos y suma sus gramos, coste y tiempo |
 | `backend/app/api/maintenance.py` | Calcula cuándo toca cada revisión y apunta las hechas |
 | `backend/app/db/models.py` | Definición de las tablas |
 | `backend/app/db/ledger.py` | Alta, descuento, ajuste, corrección y reversión: lo único que cambia el stock |
@@ -78,6 +80,9 @@ printers ──< print_jobs ──< job_usages >── spools
 | `frontend/src/components/connect-dialog.tsx` | Conecta la cuenta de Bambu Lab: correo y código |
 | `frontend/src/components/manual-job-form.tsx` | Añade un trabajo a mano |
 | `frontend/src/components/maintenance-section.tsx` | Vista Revisiones |
+| `frontend/src/components/expandable-row.tsx` | Fila que se despliega, común a trabajos y grupos |
+| `frontend/src/components/group-row.tsx` | Un grupo, con sus totales y sus trabajos |
+| `frontend/src/components/group-form.tsx` | Crea o edita un grupo |
 | `frontend/src/components/restock-list.tsx` | Lista de colores que conviene pedir |
 | `frontend/src/components/spool-details.tsx` | Ficha de una bobina, con sus datos y acciones |
 | `frontend/src/color.ts` | Orden de las bobinas por color |
@@ -533,3 +538,14 @@ printers ──< print_jobs ──< job_usages >── spools
 - **Historial:** cada revisión guarda todas sus fechas, una por día como máximo, y el plazo cuenta desde la más reciente. Una fecha puesta por error se borra de verdad: no afecta al stock, así que no necesita la auditoría de los gramos.
 - **Alternativas:** guardar la lista en la base de datos, para editarla desde la aplicación, a cambio de más pantallas; o avisar con Windows, que exige un programa siempre abierto.
 - **Trade-off:** el aviso solo se ve al abrir la aplicación. Si Bambu Lab cambia un plazo, hay que cambiarlo en el código. Lo impreso antes del primer trabajo del historial no cuenta para la cuchilla ni el filtro.
+
+### 53. Grupos de trabajos
+**Aplicada · 2026-12-29**
+
+- **Para qué sirve:** ver como una sola cosa las impresiones que forman un conjunto, con su filamento, coste y tiempo totales.
+- **Cómo:** cada trabajo guarda el grupo al que pertenece. En la lista, el grupo ocupa el lugar de su trabajo más reciente y, al pulsarlo, salen los suyos con sus acciones de siempre.
+- **Solo informa:** el stock y las estadísticas siguen contando cada trabajo por separado. Agrupar o deshacer un grupo nunca mueve gramos.
+- **Un trabajo, un grupo:** si pudiera estar en varios, sus gramos saldrían repetidos.
+- **Los fallidos suman:** así se ve lo que costó de verdad el conjunto.
+- **Alternativas:** unir los trabajos en uno solo, que rompería su historial de movimientos y volvería a traerlos de Bambu Lab; o agrupar solo por nombres parecidos, que podría equivocarse.
+- **Trade-off:** hay que agrupar a mano.

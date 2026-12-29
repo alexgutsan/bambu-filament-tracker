@@ -36,6 +36,9 @@ export const formatDay = (value: string) =>
   day.format(new Date(`${value}T00:00`));
 export const formatDayAndTime = (value: string) =>
   dayAndTime.format(new Date(value));
+/** Días entre dos fechas: "9–12 oct 2026". Si son el mismo día, solo ese. */
+export const formatDayRange = (from: string, to: string) =>
+  day.formatRange(new Date(from), new Date(to));
 /** Convierte minutos en texto: 135 pasa a "2 h 15 min". */
 export function formatDuration(minutes: number): string {
   if (minutes < 1) return "menos de 1 min";

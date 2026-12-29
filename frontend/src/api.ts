@@ -56,6 +56,8 @@ export type Job = {
   duration_minutes: number | null;
   result: "success" | "failed" | "cancelled";
   stock_status: "pending" | "applied" | "reverted" | "skipped";
+  /** El grupo al que pertenece; null si va suelto. */
+  group_id: number | null;
   total_grams: string;
   /** Coste aproximado del filamento; null si ninguna bobina tiene precio. */
   cost: string | null;
@@ -63,6 +65,19 @@ export type Job = {
   /** Lo que tiene descontado ahora mismo de cada bobina. */
   taken: { spool_name: string; grams: string }[];
 };
+
+/** Varias impresiones que forman una misma cosa, con la suma de todas. */
+export type JobGroup = {
+  id: number;
+  name: string;
+  total_grams: string;
+  cost: string | null;
+  /** null si no se sabe el tiempo de ninguna. */
+  print_minutes: number | null;
+};
+
+/** Lo que se envía al guardar un grupo. */
+export type JobGroupData = { name: string; job_ids: number[] };
 
 export type Summary = {
   spool_count: number;
@@ -235,6 +250,14 @@ export const api = {
   addJob: (printerId: number, job: ManualJob) =>
     request<void>(`/printers/${printerId}/jobs`, "POST", job),
   skipJob: (id: number) => request<void>(`/jobs/${id}/skip`, "POST"),
+  listJobGroups: () => request<JobGroup[]>("/job-groups"),
+  createJobGroup: (data: JobGroupData) =>
+    request<void>("/job-groups", "POST", data),
+  updateJobGroup: (id: number, data: JobGroupData) =>
+    request<void>(`/job-groups/${id}`, "PUT", data),
+  /** Deshace el grupo; sus trabajos no se borran. */
+  deleteJobGroup: (id: number) => request<void>(`/job-groups/${id}`, "DELETE"),
+
   skipPendingJobs: (printerId: number) =>
     request<void>(`/printers/${printerId}/skip-pending`, "POST"),
   applyJob: (id: number, spoolsByUsage: Record<number, number[]>) =>
