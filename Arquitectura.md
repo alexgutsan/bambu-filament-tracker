@@ -56,6 +56,7 @@ printers ──< print_jobs ──< job_usages >── spools
 | `backend/requirements-dev.txt` | Lo anterior más las herramientas de desarrollo |
 | `backend/pyproject.toml` | Configuración de pytest y Ruff |
 | `backend/.venv/` | Entorno virtual con las dependencias instaladas; no se sube a Git |
+| `frontend/public/impresoras/` | Imagen de cada modelo de impresora |
 | `frontend/index.html` | Página HTML donde se carga React |
 | `frontend/src/main.tsx` | Punto de entrada de la interfaz |
 | `frontend/src/app.tsx` | Carga los datos y muestra la cabecera y la vista elegida |
@@ -417,3 +418,12 @@ printers ──< print_jobs ──< job_usages >── spools
 - **Orden:** primero los colores usados en más trabajos.
 - **Alternativa:** calcular cuántos días durará según el ritmo de gasto; más útil, pero necesita meses de historial.
 - **Trade-off:** también avisa de colores que quizá no se quieran volver a comprar.
+
+### 42. Dibujo propio de la impresora
+**Aplicada · 2026-12-29**
+
+- **Para qué sirve:** reconocer la impresora de un vistazo, en la cabecera y en su ventana.
+- **Cómo:** `p2s.svg` es un dibujo vectorial, nítido a cualquier tamaño y de pocos KB. `printer-button.tsx` relaciona cada modelo con su imagen; un modelo sin imagen muestra solo el texto.
+- **Por qué no la foto oficial:** es de Bambu Lab, y publicarla en el repositorio de GitHub necesitaría su permiso.
+- **Alternativa:** que cada usuario suba una foto de su impresora; más personal, pero hay que guardar y servir archivos.
+- **Trade-off:** hay que dibujar o conseguir una imagen para cada modelo nuevo.

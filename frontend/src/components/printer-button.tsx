@@ -4,6 +4,12 @@ import { buttonStyles } from "../styles";
 import { Field } from "./field";
 import { FormDialog } from "./form-dialog";
 
+// Imagen de cada modelo, en frontend/public. Para añadir otro, guarda ahí su
+// imagen y escribe aquí el modelo en mayúsculas. Sin imagen, solo sale el texto.
+const images: Record<string, string> = {
+  P2S: "/impresoras/p2s.svg",
+};
+
 type PrinterButtonProps = {
   /** undefined si todavía no se ha configurado ninguna. */
   printer: Printer | undefined;
@@ -14,21 +20,36 @@ type PrinterButtonProps = {
 export function PrinterButton({ printer, onChange }: PrinterButtonProps) {
   const [editing, setEditing] = useState(false);
   const title = printer ? "Editar impresora" : "Configurar impresora";
+  const image = printer && images[printer.model.trim().toUpperCase()];
 
   return (
     <>
       <button
         onClick={() => setEditing(true)}
         aria-label={printer ? `${title}: ${printer.name}` : undefined}
-        className={`${buttonStyles.secondary} ${printer ? "py-1.5!" : ""}`}
+        className={`${buttonStyles.secondary} group ${printer ? "py-1.5! max-sm:px-3!" : ""}`}
       >
         {printer ? (
           <span className="flex items-center gap-2.5 text-left leading-tight">
-            <span className="size-2 shrink-0 rounded-full bg-carrete-borde" />
+            {image && (
+              // Margen negativo: sobresale un poco del botón sin agrandarlo.
+              <img
+                src={image}
+                alt=""
+                className="-my-3 -ml-2 size-14 max-sm:size-11 shrink-0 transition-transform duration-300 group-hover:scale-115 group-hover:-rotate-3"
+              />
+            )}
             <span className="min-w-0">
-              <span className="block max-w-36 truncate">{printer.name}</span>
-              <span className="block text-xs font-normal text-texto-suave">
-                {printer.model}, sin conexión
+              <span className="block max-w-36 truncate max-sm:max-w-24">
+                {printer.name}
+              </span>
+              <span className="flex items-center gap-1.5 text-xs font-normal text-texto-suave">
+                <span className="size-1.5 shrink-0 rounded-full bg-carrete-borde" />
+                {/* En el móvil no cabe el modelo: ya se ve en la imagen. */}
+                <span className={image ? "max-sm:hidden" : ""}>
+                  {printer.model},
+                </span>
+                sin conexión
               </span>
             </span>
           </span>
@@ -49,6 +70,7 @@ export function PrinterButton({ printer, onChange }: PrinterButtonProps) {
             await onChange();
           }}
         >
+          {image && <img src={image} alt="" className="mx-auto size-44" />}
           <Field
             label="Nombre"
             name="name"

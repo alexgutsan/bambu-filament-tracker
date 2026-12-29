@@ -24,15 +24,27 @@ Punto de partida para continuar. Última actualización: 2026-12-29.
 Se cumplen los criterios de aceptación de `docs/SPEC.md` con trabajos importados desde un archivo.
 
 ## Siguiente paso: conectar la P2S
-Antes de escribir código hay que averiguar qué datos entrega de verdad la impresora:
-- ¿Qué formas de conexión permite su firmware? ¿Necesita modo desarrollador o la nube de Bambu Lab?
-- ¿Guarda un historial de trabajos, o solo informa de lo que imprime en ese momento?
-- ¿Da los gramos por filamento? ¿Separa la purga del resto?
-- ¿Tiene cada trabajo un identificador que no se repita? Hace falta para no descontarlo dos veces.
+Investigado el 2026-12-29 con la wiki de Bambu Lab y proyectos que ya leen estos datos. **Falta comprobarlo con la impresora real.**
 
-Si la impresora no diera algún dato, una alternativa es leer los archivos 3MF del laminador, que la especificación también contempla.
+| Pregunta | Respuesta |
+|---|---|
+| ¿Se puede leer su estado sin modo desarrollador? | Sí. Según Bambu Lab, los avisos de estado (MQTT) no necesitan autorización |
+| ¿Guarda un historial en la red local? | No lo hemos encontrado: informa del trabajo actual o del último |
+| ¿Da los gramos por filamento? | No en los avisos. Están en el archivo 3MF del trabajo (`slice_info.config`, campo `used_g`) |
+| ¿Separa la purga? | No. `used_g` ya la incluye, junto con la torre: no hay que sumarla otra vez |
+| ¿Identifica cada trabajo? | A medias: el identificador puede ser 0 en trabajos locales. Habría que combinarlo con el nombre y la hora de inicio |
+| ¿Sabe cuánto gastó un trabajo fallido? | No. Solo se puede estimar con el progreso |
 
-Con las respuestas se elige la solución y se registra en `Arquitectura.md`. La lectura irá en `backend/app/connectors/`, junto a `json_file.py`, y entregará objetos `ImportedJob`. El resto de la aplicación no debería cambiar.
+Para que la P2S deje leer el 3MF hay que ponerle una memoria USB y activar "Store Sent Files on External Storage".
+
+Opciones:
+1. **Red local (recomendada):** la aplicación escucha a la impresora y lee el 3MF. Sin cuenta ni nube, pero debe estar abierta mientras se imprime.
+2. **Nube de Bambu Lab:** tiene historial, pero no es una vía oficial, puede dejar de funcionar y obliga a guardar el acceso a la cuenta.
+3. **Importar el 3MF a mano:** muy fiable, pero hay que hacerlo en cada trabajo.
+
+Lo primero es un programa de diagnóstico que solo lee, para ver qué entrega esta impresora. Después, la lectura irá en `backend/app/connectors/`, junto a `json_file.py`, y entregará objetos `ImportedJob`.
+
+Fuentes: [wiki de Bambu Lab](https://wiki.bambulab.com/en/software/third-party-integration), [ha-bambulab](https://github.com/greghesp/ha-bambulab/blob/main/docs/setup.mdx), [prueba en una P2S](https://github.com/greghesp/ha-bambulab/pull/2200), [contenido del 3MF](https://github.com/Niko11111/FilaManBambuUsage/blob/main/docs/03_Bambu_Data_Sources.md).
 
 **Seguridad:** la IP, el número de serie y el código de acceso se escriben solo en tu ordenador. Nunca en el chat, en el código ni en Git.
 

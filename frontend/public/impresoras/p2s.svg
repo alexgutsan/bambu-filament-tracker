@@ -1,0 +1,68 @@
+<!-- Dibujo propio de una Bambu Lab P2S. No es una imagen oficial. -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="405 510 1150 1160">
+  <defs>
+    <linearGradient id="frente" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#b9b8b4"/><stop offset="1" stop-color="#9c9b97"/>
+    </linearGradient>
+    <linearGradient id="esquina" x1="0" x2="1">
+      <stop offset="0" stop-color="#aeada9"/><stop offset=".45" stop-color="#a19f9b"/><stop offset="1" stop-color="#6d6c69"/>
+    </linearGradient>
+    <linearGradient id="lado" x1="0" x2="1" y2=".6">
+      <stop offset="0" stop-color="#858481"/><stop offset="1" stop-color="#706f6c"/>
+    </linearGradient>
+    <linearGradient id="interior" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#5a4f43"/><stop offset=".55" stop-color="#352f2a"/><stop offset="1" stop-color="#1b1917"/>
+    </linearGradient>
+    <linearGradient id="reflejo" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#fff" stop-opacity=".22"/><stop offset="1" stop-color="#fff" stop-opacity="0"/>
+    </linearGradient>
+    <radialGradient id="luz">
+      <stop offset="0" stop-color="#ffe2b0" stop-opacity=".75"/><stop offset="1" stop-color="#ffe2b0" stop-opacity="0"/>
+    </radialGradient>
+    <clipPath id="puerta"><path d="M471 738 1078 726V1571L471 1558Z"/></clipPath>
+  </defs>
+
+  <!-- Sombra en el suelo -->
+  <ellipse cx="985" cy="1630" rx="555" ry="22" opacity=".28"/>
+
+  <!-- Carcasa: lado, esquina redondeada y frente -->
+  <path fill="url(#lado)" d="M1140 598 1518 621Q1531 622 1531 636V1596Q1531 1610 1518 1611L1140 1631Z"/>
+  <path fill="#3a3937" d="M1272 1624 1306 1586Q1312 1579 1322 1579L1398 1575Q1408 1575 1412 1583L1430 1615Z"/>
+  <path fill="url(#frente)" d="M431 626Q431 612 445 612L1080 598V1633L445 1618Q431 1617 431 1604Z"/>
+  <path fill="url(#esquina)" d="M1078 598H1140Q1168 600 1168 622V1614Q1168 1630 1140 1631L1078 1633Z"/>
+  <path fill="none" stroke="#dedcd7" stroke-width="5" d="M440 614 1078 600H1140L1520 623"/>
+
+  <!-- Interior, con una pieza a medio imprimir -->
+  <g clip-path="url(#puerta)">
+    <path fill="url(#interior)" d="M471 726H1078V1571H471Z"/>
+    <circle cx="770" cy="1010" r="380" fill="url(#luz)"/>
+    <path fill="#1b1917" opacity=".5" d="M471 726H560V1571H471Z"/>
+    <path stroke="#8d857b" stroke-width="12" d="M548 900V1530"/>
+    <path stroke="#a59c90" stroke-width="16" d="M500 852H1078"/>
+    <!-- Cabezal -->
+    <rect x="715" y="775" width="150" height="165" rx="16" fill="#c9c6c0"/>
+    <circle cx="790" cy="850" r="49" fill="#3b3835"/><circle cx="790" cy="850" r="20" fill="#6b6660"/>
+    <path fill="#8a8378" d="M765 940H815L798 985H782Z"/>
+    <!-- Pieza y base caliente -->
+    <path fill="#cf7345" d="M690 1235Q672 1120 716 1050Q740 1005 730 990H850Q840 1005 864 1050Q908 1120 890 1235Z"/>
+    <path fill="none" stroke="#a9572f" stroke-width="5" d="M728 1022H852M707 1068H873M694 1114H886M687 1160H893M686 1206H894"/>
+    <path fill="#8b8884" d="M560 1233 1078 1229V1283L560 1287Z"/>
+    <path fill="#c4a878" d="M560 1229 1078 1225V1241L560 1245Z"/>
+    <path fill="url(#reflejo)" d="M471 726H860L600 1571H471Z"/>
+  </g>
+  <path fill="none" stroke="#1d1b19" stroke-width="22" stroke-linejoin="round" d="M482 748 1067 737V1560L482 1547Z"/>
+
+  <!-- Tirador, modelo y tubo de filamento -->
+  <rect x="1000" y="1090" width="98" height="36" rx="18" fill="#efede8"/>
+  <text x="918" y="664" font-family="Arial, sans-serif" font-weight="700" font-size="56" letter-spacing="6" fill="#3a3937" transform="rotate(-1 918 664)">P2S</text>
+  <path fill="#d6d4cf" d="M782 586H840V604L782 606Z"/>
+
+  <!-- Pantalla inclinada -->
+  <path fill="#7c7b78" d="M712 538Q732 540 728 560L702 690Q698 704 682 705L470 704 700 690Z"/>
+  <path fill="#1a1917" stroke="#8f8e8a" stroke-width="5" d="M500 543 706 538Q724 538 720 556L694 678Q691 692 676 692L472 698Q455 698 459 681L484 558Q487 544 500 543Z"/>
+  <path fill="#33302c" d="M512 562 606 560 582 676 488 679Z"/>
+  <path fill="#cf7345" d="M522 574 594 572 590 592 518 594Z"/>
+  <path fill="#6f8f6d" d="M514 610 586 608 582 628 510 630Z"/>
+  <path fill="#8d857b" d="M506 646 578 644 574 662 502 664Z"/>
+  <path fill="#e2cdaf" d="M624 562 700 560 676 673 600 676Z"/>
+</svg>
