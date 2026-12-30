@@ -1,15 +1,30 @@
 # Bambu Tracker
 
-Monitor de inventario y consumo de filamento para impresoras Bambu Lab (MVP centrado en P2S, preparado para multi-impresora).
+Aplicación local para Windows que controla el filamento de una impresora Bambu Lab: qué bobinas tienes, cuánto queda en cada una y en qué se ha gastado. Está hecha para la P2S.
+
+## Qué hace
+- **Biblioteca:** tus bobinas en estanterías, ordenadas por material y color, con lo que queda en cada una.
+- **Trabajos:** trae el historial de impresiones de tu cuenta de Bambu Lab o los añade a mano. Al confirmar la bobina, descuenta los gramos. También muestra el coste y la duración, y permite agrupar trabajos.
+- **Estadísticas:** filamento gastado, dinero, horas de impresión, colores más usados y qué conviene reponer.
+- **Revisiones:** avisa de cuándo toca cada mantenimiento, con sus pasos y la guía oficial.
+- **Copias de seguridad:** guarda todos los datos en un archivo y los restaura, también en otro ordenador.
+
+Los datos se quedan en tu ordenador. Para conectar con Bambu Lab se usa un código que llega por correo: nunca se pide la contraseña. El pase de acceso se guarda en el Administrador de credenciales de Windows.
+
+Es un proyecto personal, sin relación con Bambu Lab. El historial se lee de un servicio que Bambu Lab no documenta y que puede dejar de funcionar.
 
 ## El programa
-Para usar la aplicación basta con el programa de Windows: no necesita Python ni Node.js. Se genera con esto, desde `backend/`:
+Para usar la aplicación basta con el programa de Windows: no necesita Python ni Node.js. Se genera desde el código. Tras la instalación del apartado siguiente, ejecuta desde `backend/`:
 
 ```powershell
 .venv\Scripts\python build_program.py --install
 ```
 
-Lo instala con un acceso directo en el escritorio y deja `dist/Bambu Tracker.zip` para compartirlo. Guarda sus datos en `%LOCALAPPDATA%\Bambu Tracker`.
+- Lo instala en `%LOCALAPPDATA%\Programs\Bambu Tracker`, con accesos directos en el escritorio y en el menú Inicio.
+- Deja `dist/Bambu Tracker.zip` para compartirlo. Dentro va `LEEME.txt`, con las instrucciones para quien lo reciba.
+- Sus datos están en `%LOCALAPPDATA%\Bambu Tracker` y se conservan al actualizar.
+
+Para actualizarlo, ciérralo y ejecuta el mismo comando. Sin `--install`, solo se genera en `dist/`.
 
 Lo que sigue es para cambiar el código.
 
@@ -28,10 +43,10 @@ npm install
 git config core.hooksPath .githooks
 ```
 
-## Arrancar
+## Probar los cambios
 Haz doble clic en `Abrir Bambu Tracker.bat`: arranca todo y abre el navegador. Para cerrarlo, cierra su ventana.
 
-También se puede arrancar a mano. Hay dos programas: cada uno se arranca en su propia terminal.
+También se puede arrancar a mano, cada parte en su propia terminal:
 
 ```powershell
 # Terminal 1, desde backend/ (http://127.0.0.1:8000, documentación en /docs)
@@ -41,7 +56,7 @@ También se puede arrancar a mano. Hay dos programas: cada uno se arranca en su 
 npm run dev
 ```
 
-Al desarrollar, los datos se guardan en `backend/data/bambu-tracker.db`, que se crea al arrancar. Para hacer una copia de seguridad, pulsa "Guardar una copia" al pie de la aplicación; con "Restaurar una copia" se recupera.
+Así se usan otros datos, los de `backend/data/bambu-tracker.db`, y las pruebas no tocan el inventario del programa. Para probar con datos reales, guarda una copia en el programa y restáurala aquí. El acceso a Bambu Lab sí es el mismo en los dos.
 
 ## Comprobar el código
 ```powershell
@@ -60,6 +75,7 @@ npm run build         # compilar para producción
 ## Documentación
 - Qué está hecho y qué falta: `docs/ESTADO.md`
 - Especificación funcional: `docs/SPEC.md`
-- Contexto para agentes: `CLAUDE.md`
+- Decisiones técnicas y mapa del código: `Arquitectura.md`
 - Reglas de arquitectura: `.claude/rules/architecture.md`
-- Decisiones técnicas y trade-offs: `Arquitectura.md`
+- Contexto para agentes: `CLAUDE.md`
+- Instrucciones que acompañan al programa: `backend/LEEME.txt`

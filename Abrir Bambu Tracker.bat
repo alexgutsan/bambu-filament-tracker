@@ -1,5 +1,6 @@
 @echo off
 rem Arranca Bambu Tracker con doble clic. Al cerrar esta ventana, se para todo.
+rem Es para probar cambios del codigo: usa datos distintos a los del programa instalado.
 rem Los textos van sin tildes porque Windows puede leerlas mal en un .bat.
 title Bambu Tracker
 rem %~dp0 es la carpeta de este archivo: funciona aunque se abra desde un acceso directo.

@@ -11,10 +11,22 @@ Estados: **Aplicada** (ya está en el proyecto) · **Acordada** (decidida, pendi
 
 ## Cómo encajan las piezas
 
+**El programa de Windows** es un solo proceso:
+
 ```text
-Navegador ──> frontend (React, puerto 3000) ──/api──> backend (FastAPI, puerto 8000) ──> SQLite
-              muestra datos y envía formularios       aplica las reglas de stock          guarda los datos
+Bambu Tracker.exe
+  ventana (WebView2) ──> FastAPI (puerto libre) ──> SQLite, en %LOCALAPPDATA%\Bambu Tracker
+  muestra la interfaz    sirve la interfaz y        guarda los datos
+                         aplica las reglas
 ```
+
+**Al desarrollar** hay dos, para ver los cambios de la interfaz al momento:
+
+```text
+Navegador ──> Vite (React, puerto 3000) ──/api──> FastAPI (puerto 8000) ──> SQLite, en backend/data
+```
+
+En los dos casos, FastAPI es el único que habla con la nube de Bambu Lab y con el Administrador de credenciales de Windows, donde está el pase de acceso.
 
 ## Tablas
 
@@ -22,15 +34,18 @@ Navegador ──> frontend (React, puerto 3000) ──/api──> backend (FastA
 printers ──< print_jobs ──< job_usages >── spools
                   │                          │
                   └──────< stock_ledger >────┘
+
+printers ──< maintenance_done
+job_groups ──< print_jobs
 ```
 
 `──<` significa «uno tiene varios»: una impresora tiene varios trabajos.
 
 | Tabla | Qué guarda |
 |---|---|
-| `printers` | Impresoras. El estado de la conexión no se guarda: se consultará en directo |
+| `printers` | Impresoras: nombre, modelo y primer día con ella |
 | `spools` | Bobinas y sus gramos restantes |
-| `print_jobs` | Trabajos importados y si están pendientes, descontados, revertidos o ya contados |
+| `print_jobs` | Trabajos, cuántas veces se imprimieron y si están pendientes, descontados, revertidos o ya contados |
 | `job_groups` | Nombre de cada grupo de trabajos. Cada trabajo guarda a cuál pertenece |
 | `job_usages` | Gramos y color de cada filamento de un trabajo |
 | `stock_ledger` | Movimientos de cada bobina |
@@ -38,72 +53,145 @@ printers ──< print_jobs ──< job_usages >── spools
 
 ## Mapa del proyecto
 
+### Raíz
+
 | Archivo o carpeta | Para qué sirve |
 |---|---|
 | `Abrir Bambu Tracker.bat` | Arranca la aplicación con doble clic, sin escribir comandos |
-| `backend/app/main.py` | Arranque del servidor; reúne las rutas |
+| `Arquitectura.md` | Este documento |
+| `CLAUDE.md` | Instrucciones para Claude Code |
+| `.claude/` | Reglas, revisor y verificación que usa Claude Code |
+| `docs/` | Especificación y estado del proyecto |
+| `.githooks/pre-commit` | Rechaza commits que parezcan llevar credenciales |
+| `dist/` | Programa generado; no se sube a Git |
+
+### Python: arranque y programa
+
+| Archivo o carpeta | Para qué sirve |
+|---|---|
+| `backend/app/main.py` | Arranque del servidor: reúne las rutas y rechaza las peticiones de otras webs |
 | `backend/app/frontend.py` | Sirve la interfaz compilada |
 | `backend/app/desktop.py` | Arranca la aplicación como programa, con su ventana |
-| `backend/app/api/` | Rutas de impresoras, bobinas y trabajos, y validación de lo que llega |
-| `backend/app/api/summary.py` | Calcula el resumen (lo que queda y lo gastado), el ranking de colores y qué reponer |
-| `backend/app/connectors/bambu_cloud.py` | Entra en Bambu Lab con el código del correo y descarga el historial |
-| `backend/app/connectors/token_store.py` | Guarda el pase de acceso en Windows |
-| `backend/app/connectors/color_names.py` | Pone nombre al color que envía la impresora |
-| `backend/app/api/bambu.py` | Rutas para conectar y desconectar la cuenta |
-| `backend/app/domain/consumption.py` | Reglas de consumo en Python puro |
-| `backend/app/domain/maintenance.py` | Revisiones de la impresora: plazos, pasos y enlaces oficiales |
-| `backend/app/api/groups.py` | Agrupa trabajos y suma sus gramos, coste y tiempo |
-| `backend/app/api/maintenance.py` | Calcula cuándo toca cada revisión y apunta las hechas |
-| `backend/app/db/models.py` | Definición de las tablas |
-| `backend/app/db/ledger.py` | Alta, descuento, ajuste, corrección y reversión: lo único que cambia el stock |
-| `backend/app/db/costs.py` | Calcula lo que cuesta el filamento de cada trabajo |
-| `backend/app/db/backup.py` | Guarda y restaura copias de la base de datos |
-| `backend/app/db/database.py` | Conexión con SQLite y aplicación de migraciones |
-| `backend/app/db/types.py` | Conversión de decimales y fechas para SQLite |
-| `backend/app/db/migrations/` | Historial de cambios de las tablas |
-| `backend/data/` | Tus datos; no se suben a Git |
-| `backend/tests/` | Tests |
-| `.githooks/pre-commit` | Rechaza commits que parezcan llevar credenciales |
 | `backend/build_program.py` | Genera el programa de Windows |
 | `backend/icon.ico` | Icono del programa |
 | `backend/LEEME.txt` | Instrucciones que acompañan al programa |
 | `backend/requirements.txt` | Dependencias de la aplicación |
 | `backend/requirements-dev.txt` | Lo anterior más las herramientas de desarrollo |
 | `backend/pyproject.toml` | Configuración de pytest y Ruff |
+| `backend/tests/` | Tests |
+| `backend/data/` | Tus datos; no se suben a Git |
 | `backend/.venv/` | Entorno virtual con las dependencias instaladas; no se sube a Git |
-| `frontend/public/impresoras/` | Imagen de cada modelo de impresora |
+
+### Python: rutas
+
+| Archivo o carpeta | Para qué sirve |
+|---|---|
+| `backend/app/api/` | Rutas: validan lo que llega y llaman a las reglas |
+| `backend/app/api/dependencies.py` | Piezas comunes: la transacción de cada petición y los tipos de datos |
+| `backend/app/api/printers.py` | Datos de la impresora |
+| `backend/app/api/spools.py` | Bobinas y su historial |
+| `backend/app/api/jobs.py` | Trabajos: traerlos, añadirlos, descontarlos, ajustarlos y eliminarlos |
+| `backend/app/api/groups.py` | Agrupa trabajos y suma sus gramos, coste y tiempo |
+| `backend/app/api/summary.py` | Calcula el resumen (lo que queda y lo gastado), el ranking de colores y qué reponer |
+| `backend/app/api/maintenance.py` | Calcula cuándo toca cada revisión y apunta las hechas |
+| `backend/app/api/bambu.py` | Rutas para conectar y desconectar la cuenta |
+| `backend/app/api/backup.py` | Rutas para guardar y restaurar una copia |
+
+### Python: reglas, datos y conexión
+
+| Archivo o carpeta | Para qué sirve |
+|---|---|
+| `backend/app/domain/consumption.py` | Reglas de consumo en Python puro |
+| `backend/app/domain/maintenance.py` | Revisiones de la impresora: plazos, pasos y enlaces oficiales |
+| `backend/app/db/ledger.py` | Alta, descuento, ajuste, corrección y reversión: lo único que cambia el stock |
+| `backend/app/db/models.py` | Definición de las tablas |
+| `backend/app/db/database.py` | Conexión con SQLite y aplicación de migraciones |
+| `backend/app/db/types.py` | Conversión de decimales y fechas para SQLite |
+| `backend/app/db/costs.py` | Calcula lo que cuesta el filamento de cada trabajo |
+| `backend/app/db/backup.py` | Guarda y restaura copias de la base de datos |
+| `backend/app/db/migrations/` | Historial de cambios de las tablas |
+| `backend/app/connectors/bambu_cloud.py` | Entra en Bambu Lab con el código del correo y descarga el historial |
+| `backend/app/connectors/token_store.py` | Guarda el pase de acceso en Windows |
+| `backend/app/connectors/color_names.py` | Pone nombre al color que envía la impresora |
+
+### Interfaz: base
+
+| Archivo o carpeta | Para qué sirve |
+|---|---|
 | `frontend/index.html` | Página HTML donde se carga React |
 | `frontend/src/main.tsx` | Punto de entrada de la interfaz |
 | `frontend/src/app.tsx` | Carga los datos y muestra la cabecera y la vista elegida |
 | `frontend/src/view.ts` | Lista de vistas y cuál está abierta |
-| `frontend/src/components/navigation.tsx` | Enlaces a las vistas |
 | `frontend/src/api.ts` | Único archivo que habla con Python |
 | `frontend/src/format.ts` | Formato español de gramos, precios y fechas |
-| `frontend/src/styles.ts` | Estilo común de botones, tarjetas y títulos |
-| `frontend/src/components/library.tsx` | Biblioteca: agrupa las bobinas por material y abre la ficha de la elegida |
-| `frontend/src/components/shelf.tsx` | Mueble de un material, con sus baldas y bobinas |
-| `frontend/src/components/color-ranking.tsx` | Rankings de los colores más usados y más gastados |
-| `frontend/src/components/connect-dialog.tsx` | Conecta la cuenta de Bambu Lab: correo y código |
-| `frontend/src/components/manual-job-form.tsx` | Añade un trabajo a mano |
-| `frontend/src/components/maintenance-section.tsx` | Vista Revisiones |
-| `frontend/src/components/expandable-row.tsx` | Fila que se despliega, común a trabajos y grupos |
-| `frontend/src/components/group-row.tsx` | Un grupo, con sus totales y sus trabajos |
-| `frontend/src/components/group-form.tsx` | Crea o edita un grupo |
-| `frontend/src/components/task-card.tsx` | Tarjeta de una revisión |
-| `frontend/src/components/spool-select.tsx` | Lista desplegable para elegir una bobina |
-| `frontend/src/components/times-form.tsx` | Indica cuántas veces se imprimió un trabajo |
-| `frontend/src/components/backup-bar.tsx` | Pie de página: guardar y restaurar una copia |
-| `frontend/src/components/restock-list.tsx` | Lista de colores que conviene pedir |
-| `frontend/src/components/spool-details.tsx` | Ficha de una bobina, con sus datos y acciones |
 | `frontend/src/color.ts` | Orden de las bobinas por color |
-| `frontend/src/components/spool-3d.tsx` | Dibujo en 3D de una bobina |
-| `frontend/src/components/` | Resto de piezas visuales: formularios, resumen, trabajos |
-| `frontend/src/index.css` | Colores del tema claro y oscuro |
+| `frontend/src/styles.ts` | Estilo común de botones, tarjetas y títulos |
+| `frontend/src/index.css` | Colores del tema claro y oscuro, y medidas de los muebles |
+| `frontend/public/impresoras/` | Imagen de cada modelo de impresora |
 | `frontend/package.json` | Dependencias y comandos de la interfaz |
 | `frontend/package-lock.json` | Versiones exactas instaladas; lo genera npm |
 | `frontend/vite.config.ts` | Configuración de Vite; envía `/api` a Python |
 | `frontend/tsconfig.json` | Configuración de TypeScript |
 | `frontend/.oxlintrc.json` | Reglas de detección de errores |
+
+### Interfaz: Biblioteca
+En `frontend/src/components/`:
+
+| Archivo o carpeta | Para qué sirve |
+|---|---|
+| `library.tsx` | Biblioteca: agrupa las bobinas por material y abre la ficha de la elegida |
+| `shelf.tsx` | Mueble de un material, con sus baldas y bobinas |
+| `spool-3d.tsx` | Dibujo en 3D de una bobina |
+| `spool-details.tsx` | Ficha de una bobina, con sus datos y acciones |
+| `spool-form.tsx` | Añade o edita una bobina |
+| `correction-form.tsx` | Corrige lo que queda en una bobina |
+| `delete-spool-form.tsx` | Confirma que se elimina una bobina |
+| `history-dialog.tsx` | Movimientos de una bobina |
+
+### Interfaz: Trabajos
+En `frontend/src/components/`:
+
+| Archivo o carpeta | Para qué sirve |
+|---|---|
+| `jobs-section.tsx` | Vista Trabajos: la lista y los botones para traerlos o añadirlos |
+| `expandable-row.tsx` | Fila que se despliega, común a trabajos y grupos |
+| `job-row.tsx` | Un trabajo, con su detalle y sus acciones |
+| `group-row.tsx` | Un grupo, con sus totales y sus trabajos |
+| `group-form.tsx` | Crea o edita un grupo |
+| `manual-job-form.tsx` | Añade un trabajo a mano |
+| `apply-form.tsx` | Elige las bobinas de un trabajo y lo descuenta |
+| `adjust-form.tsx` | Corrige los gramos de un trabajo ya descontado |
+| `times-form.tsx` | Indica cuántas veces se imprimió un trabajo |
+| `delete-job-form.tsx` | Confirma que se elimina un trabajo |
+| `spool-select.tsx` | Lista desplegable para elegir una bobina |
+| `connect-dialog.tsx` | Conecta la cuenta de Bambu Lab: correo y código |
+
+### Interfaz: Estadísticas y Revisiones
+En `frontend/src/components/`:
+
+| Archivo o carpeta | Para qué sirve |
+|---|---|
+| `summary-panel.tsx` | Resumen: lo que queda y lo gastado |
+| `color-ranking.tsx` | Rankings de los colores más usados y más gastados |
+| `restock-list.tsx` | Lista de colores que conviene pedir |
+| `maintenance-section.tsx` | Vista Revisiones |
+| `task-card.tsx` | Tarjeta de una revisión |
+| `guide-link.tsx` | Enlace a la wiki de Bambu Lab |
+
+### Interfaz: piezas comunes
+En `frontend/src/components/`:
+
+| Archivo o carpeta | Para qué sirve |
+|---|---|
+| `navigation.tsx` | Enlaces a las vistas |
+| `printer-button.tsx` | Impresora de la cabecera y ventana con sus datos |
+| `backup-bar.tsx` | Pie de página: guardar y restaurar una copia |
+| `dialog.tsx` | Ventana común |
+| `form-dialog.tsx` | Ventana con formulario: guarda, espera y muestra errores |
+| `field.tsx` | Campo de formulario con su etiqueta |
+| `color-dot.tsx` | Muestra redonda de un color |
+| `animated-grams.tsx` | Gramos que cuentan hasta su nuevo valor |
+| `icon.tsx` | Iconos |
 
 ## Herramientas
 
@@ -115,6 +203,8 @@ printers ──< print_jobs ──< job_usages >── spools
 | HTTPX2 | Hablar con Bambu Lab y probar las rutas | Aplicada |
 | keyring | Guardar el pase de acceso en el Administrador de credenciales de Windows | Aplicada |
 | Ruff | Errores y formato de Python | Aplicada |
+| pywebview | Mostrar la aplicación en su propia ventana | Aplicada |
+| PyInstaller | Reunir Python, las librerías y la interfaz en un programa de Windows | Aplicada |
 | React | Construir la interfaz con componentes | Aplicada |
 | Vite | Servir y compilar la interfaz | Aplicada |
 | TypeScript | Detectar errores de tipos en la interfaz | Aplicada |
@@ -217,16 +307,16 @@ printers ──< print_jobs ──< job_usages >── spools
 - **Trade-off:** requiere un paso manual por trabajo.
 
 ### 13. Historial de prueba antes que la impresora real
-**Aplicada · 2026-12-29**
+**Sustituida por la 45, ya con el historial real · 2026-12-29**
 
 - **Por qué:** permite construir y probar el descuento sin depender de la red ni del firmware. La lectura queda aislada en `backend/app/connectors/`.
 - **Alternativa:** empezar por la P2S, para descubrir antes sus límites, pero bloqueando el resto si falla.
-- **Trade-off:** no sabremos qué datos da realmente la impresora hasta el paso 5.
+- **Trade-off:** no se sabía qué datos daba realmente Bambu Lab hasta conectar con la nube.
 
 ### 14. Aplicación accesible solo desde este ordenador
 **Aplicada · 2026-12-29**
 
-- **Por qué:** la aplicación no tiene usuarios ni contraseña. Uvicorn y Vite escuchan por defecto solo en este ordenador, y así se mantienen.
+- **Por qué:** la aplicación no tiene usuarios ni contraseña. El programa, Uvicorn y Vite escuchan solo en este ordenador.
 - **Alternativa:** abrirla a la red para verla desde el móvil, pero cualquiera en ella podría cambiar el stock.
 - **Trade-off:** no se puede usar desde otros dispositivos.
 
@@ -272,7 +362,7 @@ printers ──< print_jobs ──< job_usages >── spools
 - **Una carpeta y no un solo `.exe`:** arranca más rápido, porque no se descomprime cada vez, y suele dar menos falsas alarmas del antivirus.
 - **Ya preparado:** las dependencias de desarrollo están separadas, la aplicación crea sus tablas al arrancar y `BAMBU_TRACKER_DB` permite cambiar dónde se guardan los datos.
 - **Alternativas:** Docker, útil para un servidor, pero obliga a instalarlo en cada ordenador y no llega al almacén de credenciales de Windows; o Electron y Tauri, que seguirían necesitando Python.
-- **Trade-off:** el programa ocupará bastante más que el código, y Windows puede mostrar un aviso al abrirlo si no está firmado.
+- **Trade-off:** ocupa bastante más que el código, y Windows puede mostrar un aviso al abrirlo, porque no está firmado. Cada cambio obliga a generarlo de nuevo.
 
 ### 20. Decimales exactos
 **Aplicada · 2026-12-29**
@@ -336,14 +426,14 @@ printers ──< print_jobs ──< job_usages >── spools
 
 - **Por qué:** un formato sencillo y legible permite probar todo sin la impresora. Si un trabajo del archivo está mal, no se guarda ninguno y se indica qué dato revisar.
 - **Alternativa:** importar los correctos y saltar los demás, con riesgo de no darse cuenta de que falta alguno.
-- **Trade-off:** no es un formato de Bambu Lab; el paso 5 tendrá que traducir los datos de la impresora.
+- **Trade-off:** no era un formato de Bambu Lab, así que hubo que traducir los datos de la nube.
 
-### 29. Sin interfaz `PrinterConnector` por ahora
+### 29. Sin interfaz `PrinterConnector`
 **Aplicada · 2026-12-29**
 
-- **Por qué:** solo hay una forma de leer trabajos. Todas entregarán objetos `ImportedJob`, y eso basta para separar la lectura del stock.
-- **Alternativa:** definir ya una clase común, sin saber todavía cómo funciona la conexión con la P2S.
-- **Trade-off:** quizá haya que reorganizar un poco el código en el paso 5.
+- **Por qué:** solo hay una forma de leer trabajos, `bambu_cloud.py`. Entrega objetos `ImportedJob`, y eso basta para separar la lectura del stock.
+- **Alternativa:** definir una clase común para todas las conexiones, útil solo si algún día hay más de una.
+- **Trade-off:** si se añade otra conexión, habrá que reorganizar un poco el código.
 
 ### 30. Python decide si faltan gramos
 **Aplicada · 2026-12-29**
@@ -371,7 +461,7 @@ printers ──< print_jobs ──< job_usages >── spools
 ### 33. Gráfico propio en lugar de una librería
 **Aplicada · 2026-12-29**
 
-- **Por qué:** solo hace falta una barra repartida en tres partes, y son pocas líneas de código. Los colores se comprobaron para daltonismo y los valores siempre están escritos al lado.
+- **Por qué:** solo hace falta un medidor circular con la parte de filamento que queda, y son pocas líneas de SVG. El porcentaje está escrito dentro. Empezó siendo una barra con tres tipos de gramos, que se quitó con la decisión 44.
 - **Alternativa:** Recharts u otra librería, útil si añadimos evolución por meses o gráficos con ejes.
 - **Trade-off:** un gráfico más complejo sí justificaría una librería.
 

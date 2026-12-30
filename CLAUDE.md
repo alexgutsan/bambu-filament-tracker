@@ -1,7 +1,7 @@
 # Bambu Tracker
 
 ## Qué es
-MVP para monitorizar filamentos de una Bambu Lab P2S (modelo preparado para multi-impresora), inventario de bobinas y descuento auditable por historial de impresiones.
+Aplicación local para una Bambu Lab P2S (datos preparados para varias impresoras): inventario de bobinas, descuento auditable a partir del historial de impresiones, estadísticas y recordatorios de mantenimiento. Está terminada y se usa como programa de Windows.
 
 La especificación completa está en `docs/SPEC.md`: consúltala antes de planificar una funcionalidad.
 
@@ -11,11 +11,17 @@ Qué está hecho y cuál es el siguiente paso: `docs/ESTADO.md`. Actualízalo al
 - `backend/`: Python 3.13 + FastAPI; SQLite + SQLAlchemy + Alembic
 - `frontend/`: React + Vite + TypeScript + Tailwind CSS + Motion
 - Calidad: pytest y Ruff en Python; oxlint, Prettier y `tsc` en la interfaz
-- Se empaqueta todo en un único programa de Windows. El programa y el desarrollo usan bases de datos distintas. Las dependencias de la aplicación van en `requirements.txt` y las de desarrollo en `requirements-dev.txt`
+- Se empaqueta todo en un único programa de Windows con PyInstaller y pywebview. Las dependencias de la aplicación van en `requirements.txt` y las de desarrollo en `requirements-dev.txt`
 - Las reglas de negocio van solo en Python: la interfaz muestra datos y envía formularios
 
+## Datos
+- **Programa instalado:** `%LOCALAPPDATA%\Bambu Tracker`. Es el inventario bueno: no abrirlo ni cambiarlo para hacer pruebas.
+- **Desarrollo:** `backend/data/bambu-tracker.db`, fuera de Git.
+- **Otra ubicación, por ejemplo para pruebas:** variable de entorno `BAMBU_TRACKER_DB`.
+- El acceso a Bambu Lab está en el Administrador de credenciales de Windows y lo comparten el programa y el desarrollo.
+
 ## Comandos
-Hay dos programas: cada uno se arranca en su propia terminal.
+Para desarrollar se arrancan dos procesos, cada uno en su propia terminal.
 
 ```powershell
 # Terminal 1, desde backend/ (http://127.0.0.1:8000, documentación en /docs)
@@ -30,7 +36,8 @@ npm run dev
 .venv\Scripts\python -m pytest          # tests
 .venv\Scripts\python -m ruff check .    # detectar errores
 .venv\Scripts\python -m ruff format .   # dar formato
-.venv\Scripts\python build_program.py --install   # generar el programa de Windows e instalarlo
+.venv\Scripts\python -m app.desktop     # abrir la ventana del programa sin empaquetar (antes, npm run build)
+.venv\Scripts\python build_program.py --install   # generar el programa de Windows e instalarlo (antes, cerrarlo)
 .venv\Scripts\python -m alembic revision --autogenerate -m "Descripción"   # nueva migración tras cambiar models.py
 
 # Desde frontend/
@@ -53,8 +60,9 @@ npm run build         # compilar para producción
 ## Flujo de trabajo
 - Explorar -> Planificar -> Implementar -> Verificar.
 - Antes de dar por cerrado un cambio de código, usar la skill `verify-change`.
+- Un cambio de código no llega al programa instalado hasta volver a generarlo con `build_program.py --install`.
 - Al tomar o cambiar una decisión técnica, registrarla en `Arquitectura.md`: para qué sirve, por qué, alternativas y trade-offs.
-- No modificar migraciones ya aplicadas; crear una nueva.
+- No modificar migraciones ya aplicadas; crear una nueva. Se aplican solas al arrancar, también a los datos del programa.
 
 ## Forma de trabajar conmigo
 - Es mi primer proyecto con Claude Code: explica qué se va a hacer, por qué y qué archivos se tocan.

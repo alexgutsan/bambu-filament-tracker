@@ -1,5 +1,5 @@
-# Lo anterior más las herramientas de desarrollo: tests, lint y formato.
-# Estas no formarán parte del programa final.
+# Lo anterior más las herramientas de desarrollo: tests, lint, formato y
+# generación del programa. Ninguna forma parte de él.
 -r requirements.txt
 pytest==9.2.0
 ruff==0.17.8
