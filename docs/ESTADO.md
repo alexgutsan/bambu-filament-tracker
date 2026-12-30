@@ -22,6 +22,7 @@ Punto de partida para continuar. Última actualización: 2026-12-30.
 | Recordatorios de las revisiones de la impresora, con su historial y enlaces a la guía oficial | Hecho |
 | Interfaz en cuatro vistas, con un mueble por material | Hecho |
 | Conexión con la nube de Bambu Lab | Hecho y probado con la cuenta real |
+| Guardar y restaurar una copia de los datos | Hecho |
 | Un único programa de Windows | **Pendiente**, después del MVP |
 
 Se cumplen los criterios de aceptación de `docs/SPEC.md`.
@@ -56,7 +57,7 @@ FastAPI servirá la interfaz ya compilada y PyInstaller lo reunirá todo en un p
 - **Conexión con Bambu Lab:** `backend/app/connectors/bambu_cloud.py`
 - **Vistas y piezas visuales:** `frontend/src/components/`
 - **Colores y medidas de los muebles:** `frontend/src/index.css`
-- **Tus datos:** `backend/data/bambu-tracker.db`. No está en Git: haz una copia de vez en cuando.
+- **Tus datos:** `backend/data/bambu-tracker.db`. No está en Git: guarda una copia de vez en cuando, con el botón del pie de la aplicación.
 
 ## Decisiones de diseño que mantener
 - Muebles de madera, uno por material, con 4 o 5 bobinas por balda. PLA a la izquierda y los demás a la derecha.

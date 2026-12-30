@@ -28,6 +28,8 @@ Aplicación web local para monitorizar el consumo de filamento en una impresora 
   - Avisar dentro de la aplicación de cuándo toca cada revisión recomendada por Bambu Lab, con los pasos y el enlace a la guía oficial.
   - Marcar una revisión como hecha, con su fecha, ver su historial y borrar una fecha puesta por error.
   - El primer día con la impresora es obligatorio: desde ahí cuentan las revisiones que nunca se han hecho.
+- **Copia de seguridad:**
+  - Guardar todos los datos en un archivo y restaurarlos, también en otro ordenador. No incluye el acceso a Bambu Lab.
 - **Interfaz visual:**
   - Dashboard limpio, moderno y animado (tarjetas de impresora, barras/indicadores de bobinas).
 

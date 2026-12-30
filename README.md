@@ -30,7 +30,7 @@ También se puede arrancar a mano. Hay dos programas: cada uno se arranca en su 
 npm run dev
 ```
 
-Los datos se guardan en `backend/data/bambu-tracker.db`, que se crea al arrancar. Para hacer una copia de seguridad, para el servidor y copia ese archivo.
+Los datos se guardan en `backend/data/bambu-tracker.db`, que se crea al arrancar. Para hacer una copia de seguridad, pulsa "Guardar una copia" al pie de la aplicación; con "Restaurar una copia" se recupera.
 
 ## Comprobar el código
 ```powershell

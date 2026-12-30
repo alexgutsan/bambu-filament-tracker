@@ -11,6 +11,7 @@ import {
   type Spool,
   type Summary,
 } from "./api";
+import { BackupBar } from "./components/backup-bar";
 import { ColorRankings } from "./components/color-ranking";
 import { JobsSection } from "./components/jobs-section";
 import { Library } from "./components/library";
@@ -177,6 +178,7 @@ export function App() {
           )}
         </motion.main>
       )}
+      {data && <BackupBar onChange={reload} />}
     </div>
   );
 }

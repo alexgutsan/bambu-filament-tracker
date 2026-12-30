@@ -172,12 +172,15 @@ async function request<T>(
   method = "GET",
   body?: object,
 ): Promise<T> {
+  const isFile = body instanceof File;
   let response: Response;
   try {
     response = await fetch(`/api${path}`, {
       method,
-      headers: body ? { "Content-Type": "application/json" } : undefined,
-      body: body ? JSON.stringify(body) : undefined,
+      // Un archivo se envía tal cual; lo demás, como JSON.
+      headers:
+        body && !isFile ? { "Content-Type": "application/json" } : undefined,
+      body: isFile ? body : body && JSON.stringify(body),
     });
   } catch {
     throw new Error("No hay conexión con la aplicación.");
@@ -220,6 +223,10 @@ export const api = {
     request<void>(`/printers/${printerId}/maintenance/${taskId}`, "POST", {
       done_on: doneOn,
     }),
+
+  /** Cambia todos los datos por los de una copia. */
+  restoreBackup: (file: File) =>
+    request<{ previous: string }>("/backup", "POST", file),
 
   getBambuConnection: () => request<{ connected: boolean }>("/bambu"),
   sendBambuCode: (email: string) =>

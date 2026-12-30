@@ -55,6 +55,7 @@ printers ──< print_jobs ──< job_usages >── spools
 | `backend/app/db/models.py` | Definición de las tablas |
 | `backend/app/db/ledger.py` | Alta, descuento, ajuste, corrección y reversión: lo único que cambia el stock |
 | `backend/app/db/costs.py` | Calcula lo que cuesta el filamento de cada trabajo |
+| `backend/app/db/backup.py` | Guarda y restaura copias de la base de datos |
 | `backend/app/db/database.py` | Conexión con SQLite y aplicación de migraciones |
 | `backend/app/db/types.py` | Conversión de decimales y fechas para SQLite |
 | `backend/app/db/migrations/` | Historial de cambios de las tablas |
@@ -86,6 +87,7 @@ printers ──< print_jobs ──< job_usages >── spools
 | `frontend/src/components/task-card.tsx` | Tarjeta de una revisión |
 | `frontend/src/components/spool-select.tsx` | Lista desplegable para elegir una bobina |
 | `frontend/src/components/times-form.tsx` | Indica cuántas veces se imprimió un trabajo |
+| `frontend/src/components/backup-bar.tsx` | Pie de página: guardar y restaurar una copia |
 | `frontend/src/components/restock-list.tsx` | Lista de colores que conviene pedir |
 | `frontend/src/components/spool-details.tsx` | Ficha de una bobina, con sus datos y acciones |
 | `frontend/src/color.ts` | Orden de las bobinas por color |
@@ -562,3 +564,14 @@ printers ──< print_jobs ──< job_usages >── spools
 - **Recuentos:** un trabajo impreso 3 veces cuenta como 3 en las estadísticas, los rankings y las bobinas.
 - **Alternativa:** crear una copia por repetición; cada una podría tener su fecha y su bobina, pero llenaría la lista. Para eso ya sirve "Añadir trabajo".
 - **Trade-off:** todas las veces comparten la fecha de la original. Las revisiones que cuentan horas o gramos las suman en ese día.
+
+### 55. Copias de seguridad
+**Aplicada · 2026-12-30**
+
+- **Para qué sirve:** no perder los datos si falla el ordenador, y llevarlos a otro.
+- **Dónde está la base de datos:** en una carpeta fija, no en una que elija el usuario. Así no se pierde al moverla y no la daña un servicio de sincronización, como OneDrive, mientras está abierta. Lo que elige el usuario es dónde guarda sus copias.
+- **Guardar:** descarga un archivo con todos los datos. Usa la función de copia de SQLite, que funciona con la aplicación en marcha.
+- **Restaurar:** la copia se comprueba y se pone al día en un archivo temporal. Solo si es válida sustituye a los datos, y antes se guarda lo que había en `antes-de-restaurar-….db`.
+- **Seguridad:** se rechazan archivos dañados, de una versión más nueva o con tablas o reglas distintas de las nuestras. El acceso a Bambu Lab no va en la copia: sigue en Windows.
+- **Alternativa:** exportar a JSON o Excel; se podría leer con otros programas, pero habría que programar cómo volver a cargarlo todo sin perder movimientos.
+- **Trade-off:** restaurar sustituye, no mezcla dos inventarios. La copia no está cifrada: quien la tenga puede ver tu inventario.
