@@ -7,7 +7,7 @@ import httpx2 as httpx
 import pytest
 
 from app.connectors import bambu_cloud, token_store
-from app.connectors.color_names import color_name
+from app.domain.colors import color_name
 
 EMAIL = "persona@example.com"
 TOKEN = "pase-de-prueba"

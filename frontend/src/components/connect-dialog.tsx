@@ -2,6 +2,7 @@ import { useState } from "react";
 import { api } from "../api";
 import { Field } from "./field";
 import { FormDialog } from "./form-dialog";
+import { t } from "../language";
 
 type ConnectDialogProps = {
   onClose: () => void;
@@ -19,8 +20,8 @@ export function ConnectDialog({ onClose, onConnected }: ConnectDialogProps) {
     return (
       <FormDialog
         key="email"
-        title="Conectar con Bambu Lab"
-        submitLabel="Enviarme el código"
+        title={t("Conectar con Bambu Lab", "Connect to Bambu Lab")}
+        submitLabel={t("Enviarme el código", "Send me the code")}
         onClose={onClose}
         onSubmit={async (field) => {
           await api.sendBambuCode(field("email"));
@@ -29,11 +30,13 @@ export function ConnectDialog({ onClose, onConnected }: ConnectDialogProps) {
         }}
       >
         <p className="text-texto-suave">
-          Bambu Lab te enviará un código por correo. No hace falta tu
-          contraseña.
+          {t(
+            "Bambu Lab te enviará un código por correo. No hace falta tu contraseña.",
+            "Bambu Lab will email you a code. Your password is not needed.",
+          )}
         </p>
         <Field
-          label="Correo de tu cuenta"
+          label={t("Correo de tu cuenta", "Your account email")}
           name="email"
           type="email"
           autoComplete="email"
@@ -48,8 +51,8 @@ export function ConnectDialog({ onClose, onConnected }: ConnectDialogProps) {
   return (
     <FormDialog
       key="code"
-      title="Escribe el código"
-      submitLabel="Conectar"
+      title={t("Escribe el código", "Enter the code")}
+      submitLabel={t("Conectar", "Connect")}
       onClose={onClose}
       onSubmit={async (field) => {
         await api.connectBambu(email, field("code"));
@@ -57,18 +60,23 @@ export function ConnectDialog({ onClose, onConnected }: ConnectDialogProps) {
       }}
     >
       <p className="text-texto-suave">
-        Lo hemos pedido para {email}. Puede tardar un minuto; mira también en el
-        correo no deseado.
+        {t(
+          `Lo hemos pedido para ${email}. Puede tardar un minuto; mira también en el correo no deseado.`,
+          `We requested it for ${email}. It may take a minute; check your spam folder too.`,
+        )}
       </p>
       <Field
-        label="Código"
+        label={t("Código", "Code")}
         name="code"
         inputMode="numeric"
         autoComplete="one-time-code"
         autoFocus
         required
         maxLength={20}
-        hint="El acceso se guarda cifrado en Windows y dura unos tres meses."
+        hint={t(
+          "El acceso se guarda cifrado en Windows y dura unos tres meses.",
+          "Access is stored encrypted in Windows and lasts about three months.",
+        )}
       />
     </FormDialog>
   );

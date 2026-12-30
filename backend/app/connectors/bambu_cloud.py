@@ -18,10 +18,11 @@ from decimal import Decimal
 import httpx2 as httpx
 from pydantic import AwareDatetime, BaseModel, ValidationError
 
-from app.connectors.color_names import color_name
 from app.connectors.token_store import delete_token, read_token, save_token
 from app.db.models import PrintResult
+from app.domain.colors import color_name
 from app.domain.consumption import Consumption, StockError
+from app.language import t
 
 API = "https://api.bambulab.com"
 LOGIN = "/v1/user-service/user/login"
@@ -94,27 +95,52 @@ def _ask(client: httpx.Client, method: str, path: str, **options) -> dict:
     except httpx.HTTPError:
         # «from None» descarta el error original, que contiene la petición.
         raise CloudError(
-            "No hay conexión con Bambu Lab. Comprueba tu conexión a internet."
+            t(
+                "No hay conexión con Bambu Lab. Comprueba tu conexión a internet.",
+                "Cannot reach Bambu Lab. Check your internet connection.",
+            )
         ) from None
     if response.status_code == 401:
-        raise NotConnectedError("Bambu Lab no ha aceptado el acceso.")
+        raise NotConnectedError(
+            t(
+                "Bambu Lab no ha aceptado el acceso.",
+                "Bambu Lab did not accept the access.",
+            )
+        )
     if response.status_code == 400:
-        raise RejectedDataError("Bambu Lab no acepta ese dato. Revísalo.")
+        raise RejectedDataError(
+            t(
+                "Bambu Lab no acepta ese dato. Revísalo.",
+                "Bambu Lab did not accept that. Please check it.",
+            )
+        )
     if response.status_code in (403, 429):
         raise CloudError(
-            "Bambu Lab ha rechazado la petición por seguridad o por hacer "
-            "demasiadas seguidas. Prueba dentro de un rato."
+            t(
+                "Bambu Lab ha rechazado la petición por seguridad o por hacer "
+                "demasiadas seguidas. Prueba dentro de un rato.",
+                "Bambu Lab rejected the request, for security or because there were "
+                "too many in a row. Try again in a while.",
+            )
         )
-    if response.status_code != 200:
+    if (code := response.status_code) != 200:
         raise CloudError(
-            f"Bambu Lab ha respondido con un error (código {response.status_code})."
+            t(
+                f"Bambu Lab ha respondido con un error (código {code}).",
+                f"Bambu Lab replied with an error (code {code}).",
+            )
         )
     try:
         data = response.json() if response.content else {}
     except ValueError:
         data = None
     if not isinstance(data, dict):
-        raise CloudError("La respuesta de Bambu Lab no tiene el formato esperado.")
+        raise CloudError(
+            t(
+                "La respuesta de Bambu Lab no tiene el formato esperado.",
+                "The reply from Bambu Lab is not in the expected format.",
+            )
+        )
     return data
 
 
@@ -131,14 +157,22 @@ def log_in(email: str, code: str) -> None:
             data = _ask(client, "POST", LOGIN, json={"account": email, "code": code})
         except (RejectedDataError, NotConnectedError):
             raise CloudError(
-                "El código no es correcto o ha caducado. Cierra esta ventana para "
-                "pedir otro."
+                t(
+                    "El código no es correcto o ha caducado. Cierra esta ventana "
+                    "para pedir otro.",
+                    "The code is wrong or has expired. Close this window to get "
+                    "another one.",
+                )
             ) from None
     token = data.get("accessToken")
     if not token:
         raise CloudError(
-            "Bambu Lab no ha dado acceso. Puede que tu cuenta use una aplicación de "
-            "verificación en dos pasos, que Bambu Tracker no admite."
+            t(
+                "Bambu Lab no ha dado acceso. Puede que tu cuenta use una aplicación "
+                "de verificación en dos pasos, que Bambu Tracker no admite.",
+                "Bambu Lab did not grant access. Your account may use a two-step "
+                "verification app, which Bambu Tracker does not support.",
+            )
         )
     save_token(token)
 
@@ -155,7 +189,12 @@ def download_jobs() -> tuple[list[ImportedJob], int]:
     """
     token = read_token()
     if token is None:
-        raise NotConnectedError("Conecta primero tu cuenta de Bambu Lab.")
+        raise NotConnectedError(
+            t(
+                "Conecta primero tu cuenta de Bambu Lab.",
+                "Connect your Bambu Lab account first.",
+            )
+        )
     try:
         with _open_client() as client:
             client.headers["Authorization"] = f"Bearer {token}"
@@ -163,7 +202,10 @@ def download_jobs() -> tuple[list[ImportedJob], int]:
     except NotConnectedError:
         delete_token()  # Ya no sirve: así la interfaz vuelve a pedir el código.
         raise NotConnectedError(
-            "Tu acceso a Bambu Lab ha caducado. Vuelve a conectar tu cuenta."
+            t(
+                "Tu acceso a Bambu Lab ha caducado. Vuelve a conectar tu cuenta.",
+                "Your Bambu Lab access has expired. Connect your account again.",
+            )
         ) from None
 
     jobs = [job for task in tasks if (job := _to_job(task))]
@@ -181,7 +223,12 @@ def _download_tasks(client: httpx.Client) -> tuple[list[dict], int]:
         if page is None and data.get("total") == 0:
             page = []  # Una cuenta sin trabajos.
         if not isinstance(page, list):
-            raise CloudError("El historial de Bambu Lab ha cambiado de formato.")
+            raise CloudError(
+                t(
+                    "El historial de Bambu Lab ha cambiado de formato.",
+                    "The Bambu Lab history has changed its format.",
+                )
+            )
         if isinstance(data.get("total"), int):
             total = data["total"]
 
@@ -211,7 +258,7 @@ def _to_job(data: dict) -> ImportedJob | None:
         return ImportedJob(
             # El prefijo evita coincidir con los trabajos añadidos a mano.
             id=f"nube-{task.id}",
-            name=(task.title or "").strip()[:200] or "Sin nombre",
+            name=(task.title or "").strip()[:200] or t("Sin nombre", "Unnamed"),
             started_at=task.startTime,
             finished_at=task.endTime,
             result=RESULTS[task.status],
@@ -228,11 +275,15 @@ def _consumptions(task: CloudTask) -> list[Consumption]:
         if filament.weight > 0
     ]
     # Sin detalle solo se sabe el total: la bobina se elige al descontar.
-    return consumptions or [Consumption("Filamento sin identificar", task.weight)]
+    return consumptions or [
+        Consumption(
+            t("Filamento sin identificar", "Unidentified filament"), task.weight
+        )
+    ]
 
 
 def _to_consumption(filament: CloudFilament) -> Consumption:
-    material = (filament.filamentType or "").strip() or "Filamento"
+    material = (filament.filamentType or "").strip() or t("Filamento", "Filament")
     if not re.fullmatch(r"[0-9a-fA-F]{8}", filament.targetColor or ""):
         return Consumption(material, filament.weight)
     # Se quita la opacidad, que son los dos últimos dígitos.

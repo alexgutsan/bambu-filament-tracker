@@ -26,11 +26,13 @@ La aplicación está terminada y en uso. Este documento es el punto de partida p
 | Guardar y restaurar una copia de los datos | Hecho |
 | Protección frente a otras webs y commits con credenciales | Hecho |
 | Un único programa de Windows, con su ventana | Hecho |
+| Aplicación, instrucciones y README en español y en inglés | Hecho |
 
 Se cumplen los criterios de aceptación de `docs/SPEC.md`. El programa se probó sin Python ni Node.js, pero solo en este ordenador.
 
 ## Siguiente paso
 No queda ninguno pendiente. Ideas, si hacen falta:
+- Que alguien de habla inglesa revise los textos en inglés.
 - Probar el programa en otro ordenador y en Windows 10.
 - Comparar los gramos, colores y duraciones de algunos trabajos con los de Bambu Lab.
 - Confirmar qué AMS tienes, para ajustar la revisión del desecante.
@@ -56,8 +58,8 @@ Está explicado en la decisión 19 de `Arquitectura.md`.
 - **Instalado en:** `%LOCALAPPDATA%\Programs\Bambu Tracker`
 - **Sus datos:** `%LOCALAPPDATA%\Bambu Tracker`. Aquí está el inventario bueno.
 - **Tras cambiar el código:** cierra el programa y, desde `backend/`, ejecuta `.venv\Scripts\python build_program.py --install`.
-- **Para compartirlo:** `dist/Bambu Tracker.zip`, que se genera con lo anterior. Lleva las instrucciones de `backend/LEEME.txt`.
-- **Copias automáticas:** antes de actualizar la base de datos o de restaurar una copia, guarda lo anterior en la carpeta de datos (`antes-de-….db`).
+- **Para compartirlo:** `dist/Bambu Tracker.zip`, que se genera con lo anterior. Lleva las instrucciones de `backend/LEEME.txt` y `backend/README.txt` (inglés).
+- **Copias automáticas:** antes de actualizar la base de datos o de restaurar una copia, guarda lo anterior en la carpeta de datos (`antes-de-….db`, o `before-….db` en inglés).
 - **Al desinstalarlo:** pulsa antes "Desconectar", para borrar el pase de Bambu Lab de Windows.
 
 ## Dónde está cada cosa
@@ -68,6 +70,7 @@ Está explicado en la decisión 19 de `Arquitectura.md`.
 - **Copias de seguridad:** `backend/app/db/backup.py`
 - **Ventana del programa y cómo se genera:** `backend/app/desktop.py` y `backend/build_program.py`
 - **Revisiones de la impresora (plazos, pasos y enlaces):** `backend/app/domain/maintenance.py`
+- **Idioma y cómo se escriben los textos:** `backend/app/language.py` y `frontend/src/language.ts`
 - **Conexión con Bambu Lab:** `backend/app/connectors/bambu_cloud.py`
 - **Vistas y piezas visuales:** `frontend/src/components/`
 - **Colores y medidas de los muebles:** `frontend/src/index.css`
@@ -85,4 +88,5 @@ Está explicado en la decisión 19 de `Arquitectura.md`.
 - Las revisiones se avisan solo al abrir la aplicación. Sus plazos se consultaron el 2026-12-29 mediante un buscador, porque la wiki no permite la lectura automática: conviene comprobarlos en los enlaces.
 - La revisión del desecante sigue la guía del AMS 2 Pro. Falta confirmar qué AMS tienes.
 - El dinero gastado, también el de cada trabajo, es aproximado: los trabajos sin bobina usan el precio medio de las que hay. Solo cuenta el filamento, no la luz ni el desgaste.
-- La interfaz no tiene tests automáticos: se comprobó con un recorrido en Chrome. Las reglas de stock sí tienen tests en Python.
+- Lo que ya está guardado, como los nombres de los filamentos o las notas del historial, se queda en el idioma en que se guardó.
+- La interfaz no tiene tests automáticos, salvo uno que busca textos sin traducir: se comprobó con un recorrido en Chrome, en los dos idiomas. Las reglas de stock sí tienen tests en Python.

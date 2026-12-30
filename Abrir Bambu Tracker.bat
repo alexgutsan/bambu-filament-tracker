@@ -45,6 +45,6 @@ start "" http://localhost:3000
 exit /b
 
 :not_installed
-echo Faltan las librerias. Sigue el apartado 'Instalacion' de README.md.
+echo Faltan las librerias. Sigue el apartado 'Instalacion' de README.es.md.
 pause
 exit /b 1

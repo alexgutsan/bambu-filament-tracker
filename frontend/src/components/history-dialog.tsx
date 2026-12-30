@@ -3,12 +3,13 @@ import { api, type Movement, type Spool } from "../api";
 import { formatDayAndTime, formatGrams } from "../format";
 import { buttonStyles } from "../styles";
 import { Dialog } from "./dialog";
+import { t } from "../language";
 
 const typeLabels: Record<Movement["type"], string> = {
-  initial: "Alta",
-  consumption: "Consumo",
-  adjustment: "Corrección",
-  reversal: "Reversión",
+  initial: t("Alta", "Added"),
+  consumption: t("Consumo", "Usage"),
+  adjustment: t("Corrección", "Correction"),
+  reversal: t("Reversión", "Undone"),
 };
 
 type HistoryDialogProps = { spool: Spool; onClose: () => void };
@@ -28,7 +29,7 @@ export function HistoryDialog({ spool, onClose }: HistoryDialogProps) {
 
   return (
     <Dialog
-      title={`Historial de ${spool.material} ${spool.color_name}`}
+      title={`${t("Historial de", "History of")} ${spool.material} ${spool.color_name}`}
       onClose={onClose}
     >
       {error && (
@@ -37,7 +38,9 @@ export function HistoryDialog({ spool, onClose }: HistoryDialogProps) {
         </p>
       )}
       {!movements && !error && (
-        <p className="mt-4 text-texto-suave">Cargando movimientos…</p>
+        <p className="mt-4 text-texto-suave">
+          {t("Cargando movimientos…", "Loading history…")}
+        </p>
       )}
       <ul className="mt-4 divide-y divide-borde">
         {movements?.map((movement) => (
@@ -60,7 +63,7 @@ export function HistoryDialog({ spool, onClose }: HistoryDialogProps) {
       </ul>
       <div className="mt-4 flex justify-end">
         <button onClick={onClose} className={buttonStyles.secondary}>
-          Cerrar
+          {t("Cerrar", "Close")}
         </button>
       </div>
     </Dialog>

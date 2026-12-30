@@ -12,6 +12,7 @@ from app.api.dependencies import SessionDep
 from app.db.models import MaintenanceDone, Printer, PrintJob
 from app.domain.consumption import NotFoundError, StockError
 from app.domain.maintenance import GUIDE_URL, SOON, TASKS, Usage, check
+from app.language import t
 
 router = APIRouter(prefix="/api/printers/{printer_id}/maintenance", tags=["Revisiones"])
 
@@ -51,7 +52,9 @@ class DoneRequest(BaseModel):
 def find_printer(session: SessionDep, printer_id: int) -> Printer:
     printer = session.get(Printer, printer_id)
     if printer is None:
-        raise NotFoundError("Esta impresora no existe.")
+        raise NotFoundError(
+            t("Esta impresora no existe.", "This printer does not exist.")
+        )
     return printer
 
 
@@ -110,9 +113,9 @@ def list_tasks(printer_id: int, session: SessionDep) -> MaintenanceRead:
         tasks.append(
             TaskRead(
                 id=task.id,
-                name=task.name,
-                every=task.every,
-                steps=task.steps,
+                name=t(*task.name),
+                every=t(*task.every),
+                steps=[t(*step) for step in task.steps],
                 url=task.url,
                 history=history,
                 progress=progress,
@@ -136,16 +139,28 @@ def add_done(
     """Apunta un día en que se hizo una revisión."""
     find_printer(session, printer_id)
     if task_id not in {task.id for task in TASKS}:
-        raise NotFoundError("Esta revisión no existe.")
+        raise NotFoundError(
+            t("Esta revisión no existe.", "This maintenance task does not exist.")
+        )
     if data.done_on > date.today():
-        raise StockError("La fecha de la revisión no puede ser futura.")
+        raise StockError(
+            t(
+                "La fecha de la revisión no puede ser futura.",
+                "The maintenance date cannot be in the future.",
+            )
+        )
     repeated = select(MaintenanceDone).where(
         MaintenanceDone.printer_id == printer_id,
         MaintenanceDone.task == task_id,
         MaintenanceDone.done_on == data.done_on,
     )
     if session.scalar(repeated):
-        raise StockError("Esta revisión ya está apuntada ese día.")
+        raise StockError(
+            t(
+                "Esta revisión ya está apuntada ese día.",
+                "This task is already logged on that day.",
+            )
+        )
     session.add(
         MaintenanceDone(printer_id=printer_id, task=task_id, done_on=data.done_on)
     )
@@ -159,5 +174,10 @@ def delete_done(printer_id: int, done_id: int, session: SessionDep) -> None:
     """
     row = session.get(MaintenanceDone, done_id)
     if row is None or row.printer_id != printer_id:
-        raise NotFoundError("Esta fecha ya no está en el historial.")
+        raise NotFoundError(
+            t(
+                "Esta fecha ya no está en el historial.",
+                "This date is no longer in the history.",
+            )
+        )
     session.delete(row)

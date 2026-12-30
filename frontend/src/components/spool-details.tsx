@@ -10,6 +10,7 @@ import { Dialog } from "./dialog";
 import { HistoryDialog } from "./history-dialog";
 import { Spool3D } from "./spool-3d";
 import { SpoolForm } from "./spool-form";
+import { t } from "../language";
 
 type SpoolDetailsProps = {
   spool: Spool;
@@ -60,10 +61,13 @@ export function SpoolDetails({
 
   // Datos de la compra: [nombre, valor]. Los que no se han escrito no salen.
   const facts = [
-    ["Marca", spool.brand],
-    ["Precio", spool.price && formatPrice(spool.price)],
-    ["Tienda", spool.store],
-    ["Comprada", spool.purchase_date && formatDay(spool.purchase_date)],
+    [t("Marca", "Brand"), spool.brand],
+    [t("Precio", "Price"), spool.price && formatPrice(spool.price)],
+    [t("Tienda", "Store"), spool.store],
+    [
+      t("Comprada", "Purchased"),
+      spool.purchase_date && formatDay(spool.purchase_date),
+    ],
   ].filter(([, value]) => value);
 
   return (
@@ -74,7 +78,10 @@ export function SpoolDetails({
       {sameColor.length > 1 && (
         <div className="mt-4">
           <p className="text-sm text-texto-suave">
-            Tienes {sameColor.length} bobinas de este color. Elige una:
+            {t(
+              `Tienes ${sameColor.length} bobinas de este color. Elige una:`,
+              `You have ${sameColor.length} spools of this color. Choose one:`,
+            )}
           </p>
           <div className="mt-2 flex flex-wrap gap-2">
             {sameColor.map((other) => (
@@ -105,12 +112,12 @@ export function SpoolDetails({
             <AnimatedGrams value={spool.remaining_grams} />
           </p>
           <p className="text-texto-suave">
-            de {formatGrams(spool.initial_grams)}
+            {t("de", "of")} {formatGrams(spool.initial_grams)}
           </p>
           <p className="mt-3 font-semibold">
             {spool.job_count > 0
-              ? `Usada en ${formatJobs(spool.job_count)}`
-              : "Sin trabajos todavía"}
+              ? `${t("Usada en", "Used in")} ${formatJobs(spool.job_count)}`
+              : t("Sin trabajos todavía", "No jobs yet")}
           </p>
           <dl className="mt-3 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-left text-sm">
             {facts.map(([name, value]) => (
@@ -136,13 +143,13 @@ export function SpoolDetails({
               onClick={() => setOpen("correct")}
               className={buttonStyles.primary}
             >
-              Corregir gramos
+              {t("Corregir gramos", "Correct grams")}
             </button>
             <button
               onClick={() => setOpen("edit")}
               className={buttonStyles.secondary}
             >
-              Editar
+              {t("Editar", "Edit")}
             </button>
           </>
         )}
@@ -150,16 +157,18 @@ export function SpoolDetails({
           onClick={() => setOpen("history")}
           className={buttonStyles.secondary}
         >
-          Historial
+          {t("Historial", "History")}
         </button>
         <button onClick={toggleArchived} className={buttonStyles.secondary}>
-          {spool.is_archived ? "Recuperar" : "Archivar"}
+          {spool.is_archived
+            ? t("Recuperar", "Unarchive")
+            : t("Archivar", "Archive")}
         </button>
         <button
           onClick={() => setOpen("delete")}
           className={buttonStyles.secondaryDanger}
         >
-          Eliminar
+          {t("Eliminar", "Delete")}
         </button>
       </div>
 
@@ -175,7 +184,7 @@ export function SpoolDetails({
       {open === "history" && <HistoryDialog spool={spool} onClose={close} />}
       <div className="mt-6 flex justify-end">
         <button onClick={onClose} className={buttonStyles.text}>
-          Cerrar
+          {t("Cerrar", "Close")}
         </button>
       </div>
     </Dialog>

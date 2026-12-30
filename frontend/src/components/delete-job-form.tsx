@@ -1,5 +1,6 @@
 import { api, type Job } from "../api";
 import { FormDialog } from "./form-dialog";
+import { t } from "../language";
 
 type DeleteJobFormProps = {
   job: Job;
@@ -11,8 +12,8 @@ type DeleteJobFormProps = {
 export function DeleteJobForm({ job, onClose, onSaved }: DeleteJobFormProps) {
   return (
     <FormDialog
-      title={`Eliminar ${job.name}`}
-      submitLabel="Eliminar trabajo"
+      title={`${t("Eliminar", "Delete")} ${job.name}`}
+      submitLabel={t("Eliminar trabajo", "Delete job")}
       danger
       onClose={onClose}
       onSubmit={async (field) => {
@@ -22,8 +23,10 @@ export function DeleteJobForm({ job, onClose, onSaved }: DeleteJobFormProps) {
       }}
     >
       <p>
-        El trabajo desaparecerá de la lista y no volverá al traer los de Bambu
-        Lab.
+        {t(
+          "El trabajo desaparecerá de la lista y no volverá al traer los de Bambu Lab.",
+          "The job will disappear from the list and will not come back when you import from Bambu Lab.",
+        )}
       </p>
       {job.stock_status === "applied" && (
         <label className="flex items-start gap-3">
@@ -34,10 +37,15 @@ export function DeleteJobForm({ job, onClose, onSaved }: DeleteJobFormProps) {
             className="mt-1 size-4 accent-acento"
           />
           <span>
-            Devolver los gramos a las bobinas
+            {t(
+              "Devolver los gramos a las bobinas",
+              "Return the grams to the spools",
+            )}
             <span className="block text-sm text-texto-suave">
-              Desmárcalo si la impresión se hizo y solo quieres limpiar la
-              lista.
+              {t(
+                "Desmárcalo si la impresión se hizo y solo quieres limpiar la lista.",
+                "Uncheck it if the print was made and you only want to clean up the list.",
+              )}
             </span>
           </span>
         </label>

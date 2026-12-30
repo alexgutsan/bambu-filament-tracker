@@ -9,17 +9,29 @@ from fastapi.middleware.trustedhost import TrustedHostMiddleware
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 
-from app.api import backup, bambu, groups, jobs, maintenance, printers, spools, summary
+from app.api import (
+    backup,
+    bambu,
+    groups,
+    jobs,
+    language,
+    maintenance,
+    printers,
+    spools,
+    summary,
+)
 from app.db.backup import open_database
 from app.db.database import create_db_engine, database_path
 from app.domain.consumption import MissingGramsError, NotFoundError, StockError
 from app.frontend import serve_frontend
+from app.language import load_language, t
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     """Lo anterior a `yield` se ejecuta al arrancar; lo posterior, al cerrar."""
     path = database_path()
+    load_language(path.parent)
     open_database(path)  # Crea las tablas la primera vez.
     engine = create_db_engine(path)
     app.state.engine = engine  # Las rutas lo usan para abrir sesiones.
@@ -45,7 +57,10 @@ async def reject_other_websites(request: Request, call_next):
     # cabecera no hay navegador, y «none» es una dirección escrita a mano.
     origin = request.headers.get("sec-fetch-site", "none")
     if origin not in ("same-origin", "none") and request.method != "GET":
-        return JSONResponse({"detail": "Petición de otra web."}, status_code=403)
+        return JSONResponse(
+            {"detail": t("Petición de otra web.", "Request from another website.")},
+            status_code=403,
+        )
     return await call_next(request)
 
 
@@ -57,6 +72,7 @@ app.include_router(summary.router)
 app.include_router(bambu.router)
 app.include_router(maintenance.router)
 app.include_router(backup.router)
+app.include_router(language.router)
 
 
 @app.exception_handler(StockError)

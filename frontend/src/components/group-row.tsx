@@ -6,6 +6,7 @@ import { ExpandableRow } from "./expandable-row";
 import { FormDialog } from "./form-dialog";
 import { GroupForm } from "./group-form";
 import { JobRow } from "./job-row";
+import { t } from "../language";
 
 type GroupRowProps = {
   group: JobGroup;
@@ -44,11 +45,13 @@ export function GroupRow({
       info={
         <>
           {formatJobs(members.length)}
-          {unsuccessful > 0 && ` (${unsuccessful} sin éxito)`},{" "}
+          {unsuccessful > 0 &&
+            ` (${unsuccessful} ${t("sin éxito", "unsuccessful")})`}
+          ,{" "}
           {formatDayRange(members.at(-1)!.finished_at, members[0].finished_at)}
           {group.print_minutes !== null && (
             <span className="block">
-              {formatDuration(group.print_minutes)} en total
+              {formatDuration(group.print_minutes)} {t("en total", "in total")}
             </span>
           )}
         </>
@@ -58,8 +61,11 @@ export function GroupRow({
       cost={group.cost}
       status={
         pending > 0
-          ? { text: `${pending} sin descontar`, style: "bg-arcilla" }
-          : { text: "Al día", style: "bg-salvia" }
+          ? {
+              text: `${pending} ${t("sin descontar", "not deducted")}`,
+              style: "bg-arcilla",
+            }
+          : { text: t("Al día", "Up to date"), style: "bg-salvia" }
       }
     >
       <div className="grid gap-2 border-t border-borde bg-fondo/60 p-2 sm:p-3">
@@ -71,13 +77,13 @@ export function GroupRow({
             onClick={() => setOpen("ungroup")}
             className={buttonStyles.textDanger}
           >
-            Deshacer grupo
+            {t("Deshacer grupo", "Ungroup")}
           </button>
           <button
             onClick={() => setOpen("edit")}
             className={buttonStyles.secondary}
           >
-            Editar grupo
+            {t("Editar grupo", "Edit group")}
           </button>
         </div>
       </div>
@@ -92,8 +98,8 @@ export function GroupRow({
       )}
       {open === "ungroup" && (
         <FormDialog
-          title={`Deshacer ${group.name}`}
-          submitLabel="Deshacer grupo"
+          title={`${t("Deshacer", "Ungroup")} ${group.name}`}
+          submitLabel={t("Deshacer grupo", "Ungroup")}
           onClose={close}
           onSubmit={async () => {
             await api.deleteJobGroup(group.id);
@@ -101,8 +107,10 @@ export function GroupRow({
           }}
         >
           <p>
-            Sus trabajos volverán a la lista por separado. No se borra ninguno
-            ni cambian los gramos de tus bobinas.
+            {t(
+              "Sus trabajos volverán a la lista por separado. No se borra ninguno ni cambian los gramos de tus bobinas.",
+              "Its jobs will go back to the list separately. None are deleted and the grams of your spools do not change.",
+            )}
           </p>
         </FormDialog>
       )}

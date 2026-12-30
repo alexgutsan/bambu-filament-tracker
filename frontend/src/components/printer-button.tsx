@@ -4,6 +4,7 @@ import { today } from "../format";
 import { buttonStyles } from "../styles";
 import { Field } from "./field";
 import { FormDialog } from "./form-dialog";
+import { t } from "../language";
 
 // Imagen de cada modelo, en frontend/public. Para añadir otro, guarda ahí su
 // imagen y escribe aquí el modelo en mayúsculas. Sin imagen, solo sale el texto.
@@ -26,7 +27,9 @@ export function PrinterButton({
   onChange,
 }: PrinterButtonProps) {
   const [editing, setEditing] = useState(false);
-  const title = printer ? "Editar impresora" : "Configurar impresora";
+  const title = printer
+    ? t("Editar impresora", "Edit printer")
+    : t("Configurar impresora", "Set up printer");
   const image = printer && images[printer.model.trim().toUpperCase()];
 
   /** Olvida el acceso guardado. Los trabajos ya traídos se conservan. */
@@ -65,7 +68,9 @@ export function PrinterButton({
                 <span className={image ? "max-sm:hidden" : ""}>
                   {printer.model},
                 </span>
-                {connected ? "conectada" : "sin conexión"}
+                {connected
+                  ? t("conectada", "connected")
+                  : t("sin conexión", "not connected")}
               </span>
             </span>
           </span>
@@ -77,7 +82,7 @@ export function PrinterButton({
       {editing && (
         <FormDialog
           title={title}
-          submitLabel="Guardar impresora"
+          submitLabel={t("Guardar impresora", "Save printer")}
           onClose={() => setEditing(false)}
           onSubmit={async (field) => {
             const data = {
@@ -92,37 +97,45 @@ export function PrinterButton({
         >
           {image && <img src={image} alt="" className="mx-auto size-44" />}
           <Field
-            label="Nombre"
+            label={t("Nombre", "Name")}
             name="name"
-            defaultValue={printer?.name ?? "Mi P2S"}
+            defaultValue={printer?.name ?? t("Mi P2S", "My P2S")}
             required
             maxLength={100}
           />
           <Field
-            label="Modelo"
+            label={t("Modelo", "Model")}
             name="model"
             defaultValue={printer?.model ?? "P2S"}
             required
             maxLength={100}
           />
           <Field
-            label="Primer día que la tuviste"
+            label={t("Primer día que la tuviste", "First day you had it")}
             name="acquired_on"
             type="date"
             defaultValue={printer?.acquired_on ?? ""}
             max={today()}
             required
-            hint="Sirve para calcular cuándo tocan las revisiones."
+            hint={t(
+              "Sirve para calcular cuándo tocan las revisiones.",
+              "Used to work out when maintenance is due.",
+            )}
           />
           {connected && (
             <div className="flex items-center justify-between gap-3 rounded-2xl bg-fondo px-4 py-2">
-              <span>Cuenta de Bambu Lab conectada</span>
+              <span>
+                {t(
+                  "Cuenta de Bambu Lab conectada",
+                  "Bambu Lab account connected",
+                )}
+              </span>
               <button
                 type="button"
                 onClick={() => void disconnect()}
                 className={buttonStyles.textDanger}
               >
-                Desconectar
+                {t("Desconectar", "Disconnect")}
               </button>
             </div>
           )}

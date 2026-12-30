@@ -8,6 +8,7 @@ import { Shelf } from "./shelf";
 import { Spool3D } from "./spool-3d";
 import { SpoolDetails } from "./spool-details";
 import { SpoolForm } from "./spool-form";
+import { t } from "../language";
 
 /** Separa las bobinas por material: primero PLA y luego, de más a menos bobinas. */
 function groupByMaterial(spools: Spool[]): [string, Spool[]][] {
@@ -53,18 +54,20 @@ export function Library({ spools, colors, restock, onChange }: LibraryProps) {
   const lowColors = new Set(restock.map((c) => c.color_key));
 
   return (
-    <section aria-label="Biblioteca de bobinas">
+    <section aria-label={t("Biblioteca de bobinas", "Spool library")}>
       <div className="mb-8 flex flex-wrap items-end justify-between gap-3">
         <div>
           <h2 className={titleStyle}>
-            {viewingArchived ? "Bobinas archivadas" : "Tu biblioteca"}
+            {viewingArchived
+              ? t("Bobinas archivadas", "Archived spools")
+              : t("Tu biblioteca", "Your library")}
           </h2>
           {visible.length > 0 && (
             <p className="mt-2 text-lg text-texto-suave">
-              {formatSpools(visible.length)} en{" "}
+              {formatSpools(visible.length)} {t("en", "in")}{" "}
               {groups.length === 1
                 ? "1 material"
-                : `${groups.length} materiales`}
+                : `${groups.length} ${t("materiales", "materials")}`}
             </p>
           )}
         </div>
@@ -75,8 +78,8 @@ export function Library({ spools, colors, restock, onChange }: LibraryProps) {
               className={buttonStyles.secondary}
             >
               {viewingArchived
-                ? "Ver bobinas en uso"
-                : `Ver archivadas (${archivedCount})`}
+                ? t("Ver bobinas en uso", "Show spools in use")
+                : `${t("Ver archivadas", "Show archived")} (${archivedCount})`}
             </button>
           )}
           <button
@@ -84,7 +87,7 @@ export function Library({ spools, colors, restock, onChange }: LibraryProps) {
             className={`${buttonStyles.primary} flex items-center gap-2`}
           >
             <Icon name="plus" />
-            Añadir bobina
+            {t("Añadir bobina", "Add spool")}
           </button>
         </div>
       </div>
@@ -117,10 +120,13 @@ export function Library({ spools, colors, restock, onChange }: LibraryProps) {
             <Spool3D size={190} color="var(--acento)" level={0.7} tilt={-26} />
           </div>
           <p className="mt-6 text-2xl font-extrabold">
-            Tu biblioteca está vacía
+            {t("Tu biblioteca está vacía", "Your library is empty")}
           </p>
           <p className="mt-1 text-texto-suave">
-            Añade tu primera bobina para verla aquí.
+            {t(
+              "Añade tu primera bobina para verla aquí.",
+              "Add your first spool to see it here.",
+            )}
           </p>
         </div>
       )}

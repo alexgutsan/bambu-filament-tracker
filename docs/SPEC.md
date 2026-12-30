@@ -42,6 +42,7 @@ Aplicación local para Windows que permite monitorizar el consumo de filamento e
   - Se puede compartir: no lleva datos ni accesos de nadie, y cada persona tiene los suyos en su ordenador.
 - **Interfaz visual:**
   - Limpia, moderna y animada, en tonos beige, con cuatro vistas: Biblioteca, Estadísticas, Trabajos y Revisiones.
+  - En español y en inglés. La primera vez usa el idioma de Windows y después el que elija el usuario.
 
 ## 3. Fuera de alcance
 - Pantallas completas de gestión multi-impresora y colas compartidas.
@@ -71,5 +72,6 @@ Aplicación local para Windows que permite monitorizar el consumo de filamento e
 - Agrupar trabajos o deshacer un grupo no cambia el stock.
 - Al marcar una revisión como hecha, su plazo vuelve a empezar desde esa fecha.
 - Puedo guardar una copia, restaurarla y recuperar los mismos datos.
+- Al cambiar de idioma, cambian todos los textos de la aplicación, y se recuerda al volver a abrirla.
 - El programa se abre con doble clic en un ordenador sin Python ni Node.js, y no contiene datos privados.
 - Pasan lint, comprobación de tipos, tests unitarios/integración y build.

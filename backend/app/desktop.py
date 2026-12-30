@@ -19,6 +19,7 @@ from alembic.util import CommandError
 
 from app.db.backup import open_database
 from app.db.database import database_path
+from app.language import load_language, t
 from app.main import app
 
 TITLE = "Bambu Tracker"
@@ -89,8 +90,13 @@ def check_renderer(renderer: str) -> bool:
     if renderer == "edgechromium":
         return True
     show_error(
-        "Falta Microsoft Edge WebView2, que Windows 11 ya incluye. Descárgalo "
-        "gratis de la web de Microsoft, instálalo y vuelve a abrir Bambu Tracker."
+        t(
+            "Falta Microsoft Edge WebView2, que Windows 11 ya incluye. Descárgalo "
+            "gratis de la web de Microsoft, instálalo y vuelve a abrir Bambu Tracker.",
+            "Microsoft Edge WebView2 is missing. Windows 11 already includes it. "
+            "Download it for free from Microsoft, install it and open Bambu Tracker "
+            "again.",
+        )
     )
     return False
 
@@ -102,20 +108,27 @@ def main() -> None:
 
     # Se abren los datos antes que la ventana, para explicar bien qué ha fallado.
     try:
+        load_language(database_path().parent)
         open_database(database_path())
         server = Server()
         server.start()
     except CommandError:
         # Alembic no conoce la última migración de la base de datos.
         show_error(
-            "Tus datos son de una versión más nueva de Bambu Tracker. Abre la "
-            "última versión que tengas."
+            t(
+                "Tus datos son de una versión más nueva de Bambu Tracker. Abre la "
+                "última versión que tengas.",
+                "Your data is from a newer version of Bambu Tracker. Open the latest "
+                "version you have.",
+            )
         )
         return
     except Exception as error:
         show_error(
-            f"Bambu Tracker no ha podido arrancar ({type(error).__name__}).\n\n"
-            f"Tus datos están en:\n{database_path()}"
+            t("Bambu Tracker no ha podido arrancar", "Bambu Tracker could not start")
+            + f" ({type(error).__name__}).\n\n"
+            + t("Tus datos están en:", "Your data is in:")
+            + f"\n{database_path()}"
         )
         return
 
@@ -132,7 +145,8 @@ def main() -> None:
     )
     window.events.initialized += check_renderer
     # Espera aquí hasta que se cierra la ventana.
-    webview.start(localization={"windows.fileFilter.allFiles": "Todos los archivos"})
+    all_files = t("Todos los archivos", "All files")
+    webview.start(localization={"windows.fileFilter.allFiles": all_files})
     server.stop()
 
 

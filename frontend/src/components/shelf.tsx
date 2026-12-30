@@ -7,6 +7,7 @@ import {
 import type { Spool } from "../api";
 import { formatGrams, formatJobs, formatSpools } from "../format";
 import { Spool3D } from "./spool-3d";
+import { t } from "../language";
 
 /** Lo llena que está una bobina: de 0 a 1. */
 const spoolLevel = (spool: Spool) =>
@@ -52,7 +53,7 @@ export function Shelf({
 }: ShelfProps) {
   return (
     <section
-      aria-label={`Estantería de ${material}`}
+      aria-label={t(`Estantería de ${material}`, `${material} shelf`)}
       className="mueble mx-auto flex w-full max-w-3xl flex-1 flex-col"
     >
       <header className="relative z-1 flex flex-wrap items-baseline justify-between gap-x-3 rounded-t-lg border-b-3 border-madera-oscura bg-madera px-5 py-3 shadow-md">
@@ -129,9 +130,9 @@ function ShelfSpool({
         aria-label={[
           `${spool.material} ${spool.color_name}`,
           several ? formatSpools(spools.length) : spool.brand,
-          `quedan ${totalGrams(spools)}`,
+          t(`quedan ${totalGrams(spools)}`, `${totalGrams(spools)} left`),
           formatJobs(jobCount),
-          ...(isLow ? ["conviene reponer"] : []),
+          ...(isLow ? [t("conviene reponer", "time to restock")] : []),
         ].join(", ")}
         className="group flex h-(--fila) w-full cursor-pointer flex-col items-center rounded-2xl pt-(--hueco-superior) -outline-offset-4 focus-visible:outline-3 focus-visible:outline-acento"
         // Entrada: caen sobre la balda, una detrás de otra.
@@ -167,7 +168,10 @@ function ShelfSpool({
           {/* Avisos: se colocan más cerca que la bobina para que no los tape. */}
           {isLow && (
             <span
-              title="Queda poco: conviene reponer"
+              title={t(
+                "Queda poco: conviene reponer",
+                "Running low: time to restock",
+              )}
               className={`${badge} left-0 w-7 bg-error text-panel`}
             >
               !

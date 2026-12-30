@@ -12,6 +12,7 @@ from app.api.dependencies import Grams, SessionDep, Text
 from app.db import ledger
 from app.db.models import LedgerEntry, LedgerType, PrintJob, Spool
 from app.domain.consumption import NotFoundError
+from app.language import t
 
 router = APIRouter(prefix="/api/spools", tags=["Bobinas"])
 
@@ -64,7 +65,7 @@ class LedgerRead(BaseModel):
 def find_spool(session: SessionDep, spool_id: int) -> Spool:
     spool = session.get(Spool, spool_id)
     if spool is None or spool.deleted_at:
-        raise NotFoundError("Esta bobina no existe.")
+        raise NotFoundError(t("Esta bobina no existe.", "This spool does not exist."))
     return spool
 
 

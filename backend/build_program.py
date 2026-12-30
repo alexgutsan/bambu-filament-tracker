@@ -133,7 +133,8 @@ def create_shortcuts(program: Path) -> None:
 def main() -> None:
     build_frontend()
     build_program()
-    shutil.copy(BACKEND / "LEEME.txt", PROGRAM)
+    for instructions in ("LEEME.txt", "README.txt"):  # En español y en inglés.
+        shutil.copy(BACKEND / instructions, PROGRAM)
     if suspects := find_private_data(PROGRAM):
         shutil.rmtree(PROGRAM)  # Así no se puede compartir por error.
         sys.exit("Programa descartado: datos personales en " + ", ".join(suspects))

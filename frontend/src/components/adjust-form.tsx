@@ -1,6 +1,7 @@
 import { api, type Usage } from "../api";
 import { Field } from "./field";
 import { FormDialog } from "./form-dialog";
+import { t } from "../language";
 
 type AdjustFormProps = {
   usage: Usage;
@@ -12,8 +13,8 @@ type AdjustFormProps = {
 export function AdjustForm({ usage, onClose, onSaved }: AdjustFormProps) {
   return (
     <FormDialog
-      title={`Ajustar ${usage.filament}`}
-      submitLabel="Guardar ajuste"
+      title={`${t("Ajustar", "Adjust")} ${usage.filament}`}
+      submitLabel={t("Guardar ajuste", "Save adjustment")}
       onClose={onClose}
       onSubmit={async (field) => {
         await api.adjustUsage(usage.id, {
@@ -24,11 +25,13 @@ export function AdjustForm({ usage, onClose, onSaved }: AdjustFormProps) {
       }}
     >
       <p className="text-texto-suave">
-        Escribe los gramos que gastó de verdad. La diferencia se aplicará a la
-        bobina.
+        {t(
+          "Escribe los gramos que gastó de verdad. La diferencia se aplicará a la bobina.",
+          "Enter the grams it really used. The difference will be applied to the spool.",
+        )}
       </p>
       <Field
-        label="Gramos gastados"
+        label={t("Gramos gastados", "Grams used")}
         name="grams"
         type="number"
         min="0"
@@ -37,7 +40,12 @@ export function AdjustForm({ usage, onClose, onSaved }: AdjustFormProps) {
         defaultValue={usage.grams}
         required
       />
-      <Field label="Motivo" name="reason" required maxLength={100} />
+      <Field
+        label={t("Motivo", "Reason")}
+        name="reason"
+        required
+        maxLength={100}
+      />
     </FormDialog>
   );
 }

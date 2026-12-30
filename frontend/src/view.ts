@@ -1,12 +1,13 @@
 import { useEffect, useState } from "react";
 import type { IconName } from "./components/icon";
+import { t } from "./language";
 
 // Cada vista tiene su dirección: http://localhost:3000/#trabajos
 export const views = [
-  { id: "biblioteca", label: "Biblioteca", icon: "shelf" },
-  { id: "estadisticas", label: "Estadísticas", icon: "chart" },
-  { id: "trabajos", label: "Trabajos", icon: "jobs" },
-  { id: "revisiones", label: "Revisiones", icon: "wrench" },
+  { id: "biblioteca", label: t("Biblioteca", "Library"), icon: "shelf" },
+  { id: "estadisticas", label: t("Estadísticas", "Statistics"), icon: "chart" },
+  { id: "trabajos", label: t("Trabajos", "Jobs"), icon: "jobs" },
+  { id: "revisiones", label: t("Revisiones", "Maintenance"), icon: "wrench" },
 ] as const satisfies { id: string; label: string; icon: IconName }[];
 
 export type View = (typeof views)[number]["id"];

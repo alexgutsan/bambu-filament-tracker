@@ -9,30 +9,31 @@ import {
   formatSpools,
 } from "../format";
 import { AnimatedGrams } from "./animated-grams";
+import { t } from "../language";
 
 /** Resumen: cuánto filamento queda y cuánto se ha gastado. */
 export function SummaryPanel({ summary }: { summary: Summary }) {
   return (
     <section
-      aria-label="Resumen"
+      aria-label={t("Resumen", "Summary")}
       className="flex flex-col justify-between gap-8 rounded-3xl bg-destacado p-6 text-destacado-texto shadow-xl shadow-hueco/15 sm:p-8"
     >
       <Gauge
         share={Number(summary.remaining_grams) / Number(summary.initial_grams)}
       />
       <div>
-        <h3>Te quedan</h3>
+        <h3>{t("Te quedan", "You have left")}</h3>
         <p className="text-5xl font-extrabold tracking-tight whitespace-nowrap">
           <AnimatedGrams value={summary.remaining_grams} />
         </p>
         <p className="mt-1 text-sm opacity-85">
-          en {formatSpools(summary.spool_count)}
+          {t("en", "on")} {formatSpools(summary.spool_count)}
         </p>
       </div>
       <div className="grid gap-3 border-t border-white/15 pt-5">
         {summary.print_minutes > 0 && (
           <p>
-            Has impreso durante{" "}
+            {t("Has impreso durante", "You have printed for")}{" "}
             <strong className="whitespace-nowrap">
               {formatDuration(summary.print_minutes)}
             </strong>
@@ -40,22 +41,35 @@ export function SummaryPanel({ summary }: { summary: Summary }) {
           </p>
         )}
         {summary.job_count === 0 ? (
-          <p>Todavía no has gastado nada.</p>
+          <p>
+            {t(
+              "Todavía no has gastado nada.",
+              "You have not used any filament yet.",
+            )}
+          </p>
         ) : (
           <p>
-            Has gastado{" "}
+            {t("Has gastado", "You have used")}{" "}
             <strong className="whitespace-nowrap">
               {formatGrams(summary.total_grams)}
             </strong>{" "}
-            en {formatJobs(summary.job_count)}.
+            {t("en", "in")} {formatJobs(summary.job_count)}.
           </p>
         )}
         <div className="text-sm opacity-75">
           {summary.job_count > 0 && summary.money_spent !== null && (
-            <p>Unos {formatPrice(summary.money_spent)} de filamento gastado</p>
+            <p>
+              {t(
+                `Unos ${formatPrice(summary.money_spent)} de filamento gastado`,
+                `About ${formatPrice(summary.money_spent)} of filament used`,
+              )}
+            </p>
           )}
           {summary.spools_price !== null && (
-            <p>{formatPrice(summary.spools_price)} en bobinas compradas</p>
+            <p>
+              {formatPrice(summary.spools_price)}{" "}
+              {t("en bobinas compradas", "spent on spools")}
+            </p>
           )}
         </div>
       </div>

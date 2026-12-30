@@ -8,6 +8,7 @@ from keyring.errors import PasswordDeleteError
 from sqlalchemy import Engine
 from sqlalchemy.orm import Session
 
+from app import language
 from app.db.database import create_db_engine, upgrade_database
 from app.main import app
 
@@ -40,6 +41,13 @@ def credentials():
     keyring.set_keyring(memory)
     yield memory
     keyring.set_keyring(original)
+
+
+# Los tests comprueban los textos en español, sea cual sea el Windows que los pase.
+@pytest.fixture(autouse=True)
+def spanish(monkeypatch):
+    monkeypatch.setattr(language, "_windows_language", lambda: "es")
+    monkeypatch.setattr(language, "_current", "es")
 
 
 @pytest.fixture

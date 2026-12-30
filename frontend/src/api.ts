@@ -1,5 +1,7 @@
 // Comunicación con el servidor de Python. Es el único archivo que usa fetch.
 
+import { t, type Language } from "./language";
+
 // Los gramos y precios llegan como texto ("812.50") para no perder decimales.
 export type Printer = {
   id: number;
@@ -43,6 +45,8 @@ export type Movement = {
 
 export type Usage = {
   id: number;
+  /** El de las bobinas del mismo material y color, para proponerlas. */
+  color_key: string;
   filament: string;
   color_hex: string | null;
   grams: string;
@@ -183,7 +187,9 @@ async function request<T>(
       body: isFile ? body : body && JSON.stringify(body),
     });
   } catch {
-    throw new Error("No hay conexión con la aplicación.");
+    throw new Error(
+      t("No hay conexión con la aplicación.", "Cannot connect to the app."),
+    );
   }
   // 204 significa «hecho» sin contenido, así que no hay nada que leer.
   if (response.status === 204) return undefined as T;
@@ -197,14 +203,26 @@ async function request<T>(
   }
   if (typeof error?.detail === "string") throw new Error(error.detail);
   if (response.status === 422) {
-    throw new Error("Hay algún dato no válido. Revisa el formulario.");
+    throw new Error(
+      t(
+        "Hay algún dato no válido. Revisa el formulario.",
+        "Some of the data is not valid. Check the form.",
+      ),
+    );
   }
   throw new Error(
-    "El servidor de Python no responde. Comprueba que está abierto.",
+    t(
+      "El servidor de Python no responde. Comprueba que está abierto.",
+      "The Python server is not responding. Check that it is running.",
+    ),
   );
 }
 
 export const api = {
+  getLanguage: () => request<{ language: Language }>("/language"),
+  setLanguage: (language: Language) =>
+    request<void>("/language", "PUT", { language }),
+
   getSummary: () => request<Summary>("/summary"),
   rankColors: () => request<ColorUse[]>("/summary/colors"),
   listRestock: () => request<ColorToRestock[]>("/summary/restock"),

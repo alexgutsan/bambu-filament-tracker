@@ -11,6 +11,7 @@ from app.api.dependencies import SessionDep
 from app.db import ledger
 from app.db.costs import cost_by_job, round_money
 from app.db.models import JobUsage, PrintJob, Spool, StockStatus
+from app.domain.colors import color_key
 
 router = APIRouter(prefix="/api/summary", tags=["Resumen"])
 
@@ -152,7 +153,7 @@ def rank_colors(session: SessionDep) -> list[ColorUse]:
     groups: dict[str, list[tuple]] = {}
     for use in uses:
         material, name, *_ = use
-        groups.setdefault(f"{material} {name}".casefold(), []).append(use)
+        groups.setdefault(color_key(f"{material} {name}"), []).append(use)
 
     ranking = []
     for key, group in groups.items():

@@ -3,6 +3,7 @@ import type { ColorUse } from "../api";
 import { formatGrams, formatJobs } from "../format";
 import { cardStyle } from "../styles";
 import { Spool3D } from "./spool-3d";
+import { t } from "../language";
 
 // Escalones del podio. "order" coloca al primero en el centro sin cambiar el
 // orden real de la lista, que es el que leen los lectores de pantalla.
@@ -25,9 +26,13 @@ export function ColorRankings({ colors }: { colors: ColorUse[] }) {
   );
   return (
     <div className="grid gap-5 lg:grid-cols-2">
-      <ColorRanking title="Colores más usados" order="jobs" colors={colors} />
       <ColorRanking
-        title="Colores más gastados"
+        title={t("Colores más usados", "Most used colors")}
+        order="jobs"
+        colors={colors}
+      />
+      <ColorRanking
+        title={t("Colores más gastados", "Colors by filament used")}
         order="grams"
         colors={byGrams}
       />
@@ -50,7 +55,10 @@ function ColorRanking({ title, order, colors }: ColorRankingProps) {
       <h3 className="text-2xl font-bold">{title}</h3>
       {colors.length === 0 ? (
         <p className="mt-2">
-          Aquí verás el ranking cuando descuentes tu primer trabajo.
+          {t(
+            "Aquí verás el ranking cuando descuentes tu primer trabajo.",
+            "The ranking will appear here once you deduct your first job.",
+          )}
         </p>
       ) : (
         <>

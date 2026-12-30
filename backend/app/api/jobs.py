@@ -14,6 +14,7 @@ from app.connectors import bambu_cloud
 from app.db import ledger
 from app.db.costs import cost_by_job, round_money
 from app.db.models import LedgerEntry, PrintJob, PrintResult, Spool, StockStatus
+from app.language import t
 
 router = APIRouter(prefix="/api", tags=["Trabajos"])
 
@@ -25,6 +26,7 @@ class UsageRead(BaseModel):
 
     id: int
     filament: str
+    color_key: str  # El de las bobinas que coinciden, para proponerlas.
     color_hex: str | None
     grams: Decimal
 
@@ -117,7 +119,7 @@ def list_jobs(session: SessionDep):
     )
     for job_id, spool, total in totals:
         if total != 0:  # Los trabajos revertidos suman 0.
-            name = f"{spool.material} {spool.color_name} de {spool.brand}"
+            name = f"{spool.material} {spool.color_name} {t('de', 'by')} {spool.brand}"
             taken.setdefault(job_id, []).append(
                 TakenRead(spool_name=name, grams=-total)
             )

@@ -11,22 +11,31 @@ import { Field } from "./field";
 import { FormDialog } from "./form-dialog";
 import type { IconName } from "./icon";
 import { TimesForm } from "./times-form";
+import { t } from "../language";
 
 const resultView: Record<
   Job["result"],
   { text: string; icon: IconName; style: string }
 > = {
-  success: { text: "Terminado", icon: "check", style: "bg-salvia" },
-  failed: { text: "Fallido", icon: "cross", style: "bg-arcilla" },
-  cancelled: { text: "Cancelado", icon: "stop", style: "bg-arena" },
+  success: {
+    text: t("Terminado", "Finished"),
+    icon: "check",
+    style: "bg-salvia",
+  },
+  failed: { text: t("Fallido", "Failed"), icon: "cross", style: "bg-arcilla" },
+  cancelled: {
+    text: t("Cancelado", "Cancelled"),
+    icon: "stop",
+    style: "bg-arena",
+  },
 };
 
 const statusView: Record<Job["stock_status"], { text: string; style: string }> =
   {
-    pending: { text: "Sin descontar", style: "bg-arcilla" },
-    applied: { text: "Descontado", style: "bg-salvia" },
-    reverted: { text: "Revertido", style: "bg-fondo" },
-    skipped: { text: "Ya contado", style: "bg-arena" },
+    pending: { text: t("Sin descontar", "Not deducted"), style: "bg-arcilla" },
+    applied: { text: t("Descontado", "Deducted"), style: "bg-salvia" },
+    reverted: { text: t("Revertido", "Undone"), style: "bg-fondo" },
+    skipped: { text: t("Ya contado", "Already counted"), style: "bg-arena" },
   };
 
 type JobRowProps = {
@@ -55,15 +64,21 @@ export function JobRow({ job, spools, onChange }: JobRowProps) {
     <ExpandableRow
       icon={result.icon}
       iconStyle={result.style}
-      title={job.times > 1 ? `${job.name} (${job.times} veces)` : job.name}
+      title={
+        job.times > 1
+          ? `${job.name} (${job.times} ${t("veces", "times")})`
+          : job.name
+      }
       info={
         <>
           {result.text}, {formatDayAndTime(job.finished_at)}
           {job.duration_minutes !== null && (
             <span className="block">
-              {job.result === "success" ? "Tardó" : "Duró"}{" "}
+              {job.result === "success"
+                ? t("Tardó", "Took")
+                : t("Duró", "Ran for")}{" "}
               {formatDuration(job.duration_minutes)}
-              {job.times > 1 && " en total"}
+              {job.times > 1 && t(" en total", " in total")}
             </span>
           )}
         </>
@@ -87,10 +102,10 @@ export function JobRow({ job, spools, onChange }: JobRowProps) {
               {applied && (
                 <button
                   onClick={() => setOpen(usage)}
-                  aria-label={`Ajustar ${usage.filament}`}
+                  aria-label={`${t("Ajustar", "Adjust")} ${usage.filament}`}
                   className={buttonStyles.text}
                 >
-                  Ajustar
+                  {t("Ajustar", "Adjust")}
                 </button>
               )}
             </li>
@@ -101,17 +116,23 @@ export function JobRow({ job, spools, onChange }: JobRowProps) {
           <div className="min-w-0">
             {takenFrom && (
               <p className="text-sm text-texto-suave">
-                Descontado de {takenFrom}
+                {t("Descontado de", "Deducted from")} {takenFrom}
               </p>
             )}
             {job.stock_status === "skipped" && (
               <p className="text-sm text-texto-suave">
-                Tus bobinas ya lo tenían en cuenta: no se ha descontado.
+                {t(
+                  "Tus bobinas ya lo tenían en cuenta: no se ha descontado.",
+                  "Your spools already took it into account: nothing was deducted.",
+                )}
               </p>
             )}
             {job.cost !== null && !applied && (
               <p className="text-sm text-texto-suave">
-                Coste estimado con el precio medio de tus bobinas.
+                {t(
+                  "Coste estimado con el precio medio de tus bobinas.",
+                  "Cost estimated from the average price of your spools.",
+                )}
               </p>
             )}
           </div>
@@ -120,20 +141,20 @@ export function JobRow({ job, spools, onChange }: JobRowProps) {
               onClick={() => setOpen("delete")}
               className={buttonStyles.textDanger}
             >
-              Eliminar
+              {t("Eliminar", "Delete")}
             </button>
             <button
               onClick={() => setOpen("times")}
               className={buttonStyles.text}
             >
-              Repeticiones
+              {t("Repeticiones", "Repeats")}
             </button>
             {job.stock_status === "pending" && (
               <button
                 onClick={() => setOpen("skip")}
                 className={buttonStyles.secondary}
               >
-                Ya contado
+                {t("Ya contado", "Already counted")}
               </button>
             )}
             {applied ? (
@@ -141,7 +162,7 @@ export function JobRow({ job, spools, onChange }: JobRowProps) {
                 onClick={() => setOpen("revert")}
                 className={buttonStyles.secondary}
               >
-                Revertir descuento
+                {t("Revertir descuento", "Undo deduction")}
               </button>
             ) : (
               <button
@@ -149,8 +170,8 @@ export function JobRow({ job, spools, onChange }: JobRowProps) {
                 className={buttonStyles.primary}
               >
                 {job.stock_status === "reverted"
-                  ? "Volver a descontar"
-                  : "Descontar"}
+                  ? t("Volver a descontar", "Deduct again")
+                  : t("Descontar", "Deduct")}
               </button>
             )}
           </div>
@@ -173,8 +194,8 @@ export function JobRow({ job, spools, onChange }: JobRowProps) {
       )}
       {open === "revert" && (
         <FormDialog
-          title="Revertir descuento"
-          submitLabel="Revertir descuento"
+          title={t("Revertir descuento", "Undo deduction")}
+          submitLabel={t("Revertir descuento", "Undo deduction")}
           onClose={close}
           onSubmit={async (field) => {
             await api.revertJob(job.id, field("reason"));
@@ -182,16 +203,23 @@ export function JobRow({ job, spools, onChange }: JobRowProps) {
           }}
         >
           <p className="text-texto-suave">
-            Los gramos volverán a {takenFrom || "sus bobinas"}. Podrás descontar
-            el trabajo de nuevo.
+            {t(
+              `Los gramos volverán a ${takenFrom || "sus bobinas"}. Podrás descontar el trabajo de nuevo.`,
+              `The grams will go back to ${takenFrom || "their spools"}. You will be able to deduct the job again.`,
+            )}
           </p>
-          <Field label="Motivo" name="reason" required maxLength={100} />
+          <Field
+            label={t("Motivo", "Reason")}
+            name="reason"
+            required
+            maxLength={100}
+          />
         </FormDialog>
       )}
       {open === "skip" && (
         <FormDialog
-          title="Marcar como ya contado"
-          submitLabel="Marcar como ya contado"
+          title={t("Marcar como ya contado", "Mark as already counted")}
+          submitLabel={t("Marcar como ya contado", "Mark as already counted")}
           onClose={close}
           onSubmit={async () => {
             await api.skipJob(job.id);
@@ -199,8 +227,10 @@ export function JobRow({ job, spools, onChange }: JobRowProps) {
           }}
         >
           <p>
-            Los gramos de tus bobinas no cambiarán. Úsalo si ya apuntaste lo que
-            les queda después de esta impresión.
+            {t(
+              "Los gramos de tus bobinas no cambiarán. Úsalo si ya apuntaste lo que les queda después de esta impresión.",
+              "The grams of your spools will not change. Use this if you already entered what is left after this print.",
+            )}
           </p>
         </FormDialog>
       )}

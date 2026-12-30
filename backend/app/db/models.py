@@ -14,6 +14,7 @@ from sqlalchemy import (
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 
 from app.db.types import TwoDecimals, UtcDateTime
+from app.domain.colors import color_key
 
 
 class PrintResult(StrEnum):
@@ -122,11 +123,8 @@ class Spool(Base):
 
     @property
     def color_key(self) -> str:
-        """Igual en todas las bobinas del mismo material y color.
-
-        No distingue mayúsculas: «PLA Negro» y «pla negro» son lo mismo.
-        """
-        return f"{self.material} {self.color_name}".casefold()
+        """Igual en todas las bobinas del mismo material y color."""
+        return color_key(f"{self.material} {self.color_name}")
 
 
 class JobGroup(Base):
@@ -203,6 +201,11 @@ class JobUsage(Base):
     grams: Mapped[Decimal] = mapped_column(TwoDecimals)
 
     job: Mapped[PrintJob] = relationship(back_populates="usages")
+
+    @property
+    def color_key(self) -> str:
+        """El mismo que tienen las bobinas de ese material y color."""
+        return color_key(self.filament)
 
 
 class LedgerEntry(Base):

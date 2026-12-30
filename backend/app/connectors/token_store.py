@@ -8,6 +8,7 @@ import keyring
 from keyring.errors import KeyringError
 
 from app.domain.consumption import StockError
+from app.language import t
 
 # Nombre con el que aparece en el Administrador de credenciales.
 SERVICE = "Bambu Tracker"
@@ -31,8 +32,11 @@ def save_token(token: str) -> None:
         delete_token()  # Un pase a medias no sirve.
         # Solo se muestra el tipo de fallo, nunca el pase.
         raise StockError(
-            "Windows no ha podido guardar el acceso a Bambu Lab "
-            f"({type(error).__name__})."
+            t(
+                "Windows no ha podido guardar el acceso a Bambu Lab",
+                "Windows could not save the Bambu Lab access",
+            )
+            + f" ({type(error).__name__})."
         ) from None
 
 
@@ -53,4 +57,9 @@ def delete_token() -> None:
             keyring.delete_password(SERVICE, _entry(number))
             number += 1
     except KeyringError:
-        raise StockError("Windows no ha podido borrar el acceso guardado.") from None
+        raise StockError(
+            t(
+                "Windows no ha podido borrar el acceso guardado.",
+                "Windows could not delete the saved access.",
+            )
+        ) from None

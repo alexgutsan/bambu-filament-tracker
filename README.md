@@ -1,35 +1,29 @@
 # Bambu Tracker
 
-Aplicación local para Windows que controla el filamento de una impresora Bambu Lab: qué bobinas tienes, cuánto queda en cada una y en qué se ha gastado. Está hecha para la P2S.
+[Léelo en español](README.es.md)
 
-## Qué hace
-- **Biblioteca:** tus bobinas en estanterías, ordenadas por material y color, con lo que queda en cada una.
-- **Trabajos:** trae el historial de impresiones de tu cuenta de Bambu Lab o los añade a mano. Al confirmar la bobina, descuenta los gramos. También muestra el coste y la duración, y permite agrupar trabajos.
-- **Estadísticas:** filamento gastado, dinero, horas de impresión, colores más usados y qué conviene reponer.
-- **Revisiones:** avisa de cuándo toca cada mantenimiento, con sus pasos y la guía oficial.
-- **Copias de seguridad:** guarda todos los datos en un archivo y los restaura, también en otro ordenador.
+A local Windows app that keeps track of the filament for a Bambu Lab printer: which spools you have, how much is left on each one and what it was used for. Made for the P2S. The app is available in English and Spanish.
 
-Los datos se quedan en tu ordenador. Para conectar con Bambu Lab se usa un código que llega por correo: nunca se pide la contraseña. El pase de acceso se guarda en el Administrador de credenciales de Windows.
+## What it does
+- **Library:** your spools on shelves, sorted by material and color, with what is left on each one.
+- **Jobs:** imports the print history from your Bambu Lab account, or lets you add jobs by hand. It suggests the spool that matches each filament and deducts the grams when you confirm. It also shows cost and duration, and lets you group jobs.
+- **Statistics:** filament used, money, print hours, most used colors and what to restock.
+- **Maintenance:** tells you when each task is due, with its steps and the official guide.
+- **Backups:** saves all your data to one file and restores it, on another computer too.
 
-Es un proyecto personal, sin relación con Bambu Lab. El historial se lee de un servicio que Bambu Lab no documenta y que puede dejar de funcionar.
+Your data stays on your computer. To connect to Bambu Lab, the app uses a code sent to your email: it never asks for your password. The access token is kept in Windows Credential Manager.
 
-## El programa
-Para usar la aplicación basta con el programa de Windows: no necesita Python ni Node.js. Se genera desde el código. Tras la instalación del apartado siguiente, ejecuta desde `backend/`:
+This is a personal project, not affiliated with Bambu Lab. The history is read from a service that Bambu Lab does not document and that may stop working.
 
-```powershell
-.venv\Scripts\python build_program.py --install
-```
+## Download
+Get `Bambu.Tracker.zip` from the [latest release](https://github.com/alexgutsan/bambu-filament-tracker/releases/latest), extract the whole folder and open `Bambu Tracker.exe`. It needs 64-bit Windows 10 or 11, but not Python or Node.js. `README.txt`, inside the folder, has the full instructions.
 
-- Lo instala en `%LOCALAPPDATA%\Programs\Bambu Tracker`, con accesos directos en el escritorio y en el menú Inicio.
-- Deja `dist/Bambu Tracker.zip` para compartirlo. Dentro va `LEEME.txt`, con las instrucciones para quien lo reciba.
-- Sus datos están en `%LOCALAPPDATA%\Bambu Tracker` y se conservan al actualizar.
+The first time, the app uses the language of Windows: Spanish if Windows is in Spanish, English otherwise. You can change it at the bottom of the app.
 
-Para actualizarlo, ciérralo y ejecuta el mismo comando. Sin `--install`, solo se genera en `dist/`.
+The rest of this page is for working on the code. The code comments and the technical documents are in Spanish.
 
-Lo que sigue es para cambiar el código.
-
-## Instalación
-Requiere Python 3.13 y Node.js 22.12 o superior. Solo hace falta la primera vez:
+## Setup
+Requires Python 3.13 and Node.js 22.12 or later. Only needed once:
 
 ```powershell
 cd backend
@@ -39,43 +33,54 @@ py -3.13 -m venv .venv
 cd ..\frontend
 npm install
 
-# Activa la protección que rechaza commits con credenciales
+# Turns on the check that rejects commits containing credentials
 git config core.hooksPath .githooks
 ```
 
-## Probar los cambios
-Haz doble clic en `Abrir Bambu Tracker.bat`: arranca todo y abre el navegador. Para cerrarlo, cierra su ventana.
+## Trying your changes
+Double-click `Abrir Bambu Tracker.bat`: it starts everything and opens the browser. Close its window to stop it.
 
-También se puede arrancar a mano, cada parte en su propia terminal:
+You can also start each part by hand, in its own terminal:
 
 ```powershell
-# Terminal 1, desde backend/ (http://127.0.0.1:8000, documentación en /docs)
+# Terminal 1, from backend/ (http://127.0.0.1:8000, API docs at /docs)
 .venv\Scripts\python -m uvicorn app.main:app --reload
 
-# Terminal 2, desde frontend/ (http://localhost:3000)
+# Terminal 2, from frontend/ (http://localhost:3000)
 npm run dev
 ```
 
-Así se usan otros datos, los de `backend/data/bambu-tracker.db`, y las pruebas no tocan el inventario del programa. Para probar con datos reales, guarda una copia en el programa y restáurala aquí. El acceso a Bambu Lab sí es el mismo en los dos.
+This uses separate data, in `backend/data/bambu-tracker.db`, so your tests do not touch the inventory of the installed program. The Bambu Lab access is shared by both.
 
-## Comprobar el código
+## Building the program
+From `backend/`:
+
 ```powershell
-# Desde backend/
-.venv\Scripts\python -m pytest          # tests
-.venv\Scripts\python -m ruff check .    # detectar errores
-.venv\Scripts\python -m ruff format .   # dar formato
-
-# Desde frontend/
-npm run lint          # detectar errores
-npm run typecheck     # comprobar tipos
-npm run format        # dar formato
-npm run build         # compilar para producción
+.venv\Scripts\python build_program.py --install
 ```
 
-## Documentación
-- Qué está hecho y qué falta: `docs/ESTADO.md`
-- Especificación funcional: `docs/SPEC.md`
-- Decisiones técnicas y mapa del código: `Arquitectura.md`
-- Reglas de arquitectura: `.claude/rules/architecture.md`
-- Contexto para agentes: `CLAUDE.md`
-- Instrucciones que acompañan al programa: `backend/LEEME.txt`
+- It installs the program in `%LOCALAPPDATA%\Programs\Bambu Tracker`, with shortcuts on the desktop and in the Start menu.
+- It creates `dist/Bambu Tracker.zip`, ready to share, with instructions in both languages.
+- Your data is in `%LOCALAPPDATA%\Bambu Tracker` and is kept when you update.
+
+To update, close the program and run the same command. Without `--install`, it only builds it in `dist/`.
+
+## Checking the code
+```powershell
+# From backend/
+.venv\Scripts\python -m pytest          # tests
+.venv\Scripts\python -m ruff check .    # find errors
+.venv\Scripts\python -m ruff format .   # format
+
+# From frontend/
+npm run lint          # find errors
+npm run typecheck     # check types
+npm run format        # format
+npm run build         # production build
+```
+
+## Documentation
+In Spanish:
+- What is done and what is left: `docs/ESTADO.md`
+- Functional specification: `docs/SPEC.md`
+- Technical decisions and code map: `Arquitectura.md`

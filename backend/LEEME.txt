@@ -13,6 +13,7 @@ PARA EMPEZAR
    con un código que llega a tu correo: nunca se pide la contraseña.
 
 Necesita Windows 10 u 11 de 64 bits.
+Para cambiar el idioma, usa el selector que hay al pie de la aplicación.
 
 
 TUS DATOS

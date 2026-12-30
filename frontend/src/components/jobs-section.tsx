@@ -9,6 +9,7 @@ import { GroupRow } from "./group-row";
 import { Icon } from "./icon";
 import { JobRow } from "./job-row";
 import { ManualJobForm } from "./manual-job-form";
+import { t } from "../language";
 
 // El historial entero puede tener cientos de trabajos: se muestran por tandas.
 const BATCH = 30;
@@ -61,9 +62,15 @@ export function JobsSection({
     setBusy(true);
     try {
       const result = await api.importJobs(printer.id);
-      let text = `Trabajos nuevos: ${result.created}. Ya estaban: ${result.already_imported}.`;
+      let text = t(
+        `Trabajos nuevos: ${result.created}. Ya estaban: ${result.already_imported}.`,
+        `New jobs: ${result.created}. Already here: ${result.already_imported}.`,
+      );
       if (result.left_out > 0) {
-        text += ` Sin traer, por estar en curso o incompletos: ${result.left_out}.`;
+        text += t(
+          ` Sin traer, por estar en curso o incompletos: ${result.left_out}.`,
+          ` Not imported, because they are in progress or incomplete: ${result.left_out}.`,
+        );
       }
       await onChange(); // Primero la lista y luego el mensaje.
       setMessage(text);
@@ -75,15 +82,15 @@ export function JobsSection({
   }
 
   return (
-    <section aria-label="Trabajos">
+    <section aria-label={t("Trabajos", "Jobs")}>
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h2 className={titleStyle}>Trabajos</h2>
+          <h2 className={titleStyle}>{t("Trabajos", "Jobs")}</h2>
           {jobs.length > 0 && (
             <p className="mt-2 text-lg text-texto-suave">
               {pending > 0
-                ? `${formatJobs(pending)} sin descontar`
-                : "Todo al día"}
+                ? `${formatJobs(pending)} ${t("sin descontar", "not deducted")}`
+                : t("Todo al día", "All up to date")}
             </p>
           )}
         </div>
@@ -94,14 +101,14 @@ export function JobsSection({
                 onClick={() => setOpen("group")}
                 className={buttonStyles.secondary}
               >
-                Agrupar
+                {t("Agrupar", "Group")}
               </button>
             )}
             <button
               onClick={() => setOpen("add")}
               className={buttonStyles.secondary}
             >
-              Añadir trabajo
+              {t("Añadir trabajo", "Add job")}
             </button>
             <button
               onClick={() =>
@@ -111,7 +118,9 @@ export function JobsSection({
               className={`${buttonStyles.primary} flex items-center gap-2`}
             >
               <Icon name="download" />
-              {busy ? "Trayendo trabajos…" : "Traer de Bambu Lab"}
+              {busy
+                ? t("Trayendo trabajos…", "Importing jobs…")
+                : t("Traer de Bambu Lab", "Import from Bambu Lab")}
             </button>
           </div>
         )}
@@ -119,9 +128,10 @@ export function JobsSection({
 
       {jobs.length > 0 && (
         <p className="mt-4 max-w-3xl text-sm text-texto-suave">
-          Si repites una impresión anterior pulsando en imprimir de nuevo, Bambu
-          Lab no la cuenta como otro trabajo. Apúntala a mano: abre el trabajo y
-          pulsa «Repeticiones».
+          {t(
+            "Si repites una impresión anterior pulsando en imprimir de nuevo, Bambu Lab no la cuenta como otro trabajo. Apúntala a mano: abre el trabajo y pulsa «Repeticiones».",
+            "If you repeat an earlier print by pressing print again, Bambu Lab does not count it as another job. Add it by hand: open the job and choose “Repeats”.",
+          )}
         </p>
       )}
 
@@ -141,14 +151,16 @@ export function JobsSection({
           className={`${cardStyle} mt-6 flex flex-wrap items-center justify-between gap-3 px-6 py-4`}
         >
           <p className="min-w-0 flex-1 basis-72">
-            ¿Ya has apuntado lo que queda hoy en cada bobina? Entonces estos
-            trabajos ya están contados y no hay que descontarlos.
+            {t(
+              "¿Ya has apuntado lo que queda hoy en cada bobina? Entonces estos trabajos ya están contados y no hay que descontarlos.",
+              "Have you already entered what is left on each spool today? Then these jobs are already counted and do not need deducting.",
+            )}
           </p>
           <button
             onClick={() => setOpen("skip")}
             className={buttonStyles.secondary}
           >
-            Marcar todos como ya contados
+            {t("Marcar todos como ya contados", "Mark all as already counted")}
           </button>
         </div>
       )}
@@ -158,8 +170,14 @@ export function JobsSection({
           className={`${cardStyle} mt-8 px-6 py-14 text-center text-texto-suave`}
         >
           {printer
-            ? "Trae tu historial de Bambu Lab para ver aquí tus impresiones."
-            : "Configura tu impresora para poder traer trabajos."}
+            ? t(
+                "Trae tu historial de Bambu Lab para ver aquí tus impresiones.",
+                "Import your Bambu Lab history to see your prints here.",
+              )
+            : t(
+                "Configura tu impresora para poder traer trabajos.",
+                "Set up your printer to import jobs.",
+              )}
         </p>
       ) : (
         <div className="mt-6 grid gap-3">
@@ -189,7 +207,7 @@ export function JobsSection({
               onClick={() => setVisible(visible + BATCH)}
               className={`${buttonStyles.secondary} mt-3 justify-self-center`}
             >
-              Mostrar más ({rows.size - visible})
+              {t("Mostrar más", "Show more")} ({rows.size - visible})
             </button>
           )}
         </div>
@@ -218,8 +236,8 @@ export function JobsSection({
       )}
       {open === "skip" && printer && (
         <FormDialog
-          title="Marcar como ya contados"
-          submitLabel={`Marcar ${formatJobs(pending)}`}
+          title={t("Marcar como ya contados", "Mark as already counted")}
+          submitLabel={`${t("Marcar", "Mark")} ${formatJobs(pending)}`}
           onClose={() => setOpen(null)}
           onSubmit={async () => {
             await api.skipPendingJobs(printer.id);
@@ -227,8 +245,10 @@ export function JobsSection({
           }}
         >
           <p>
-            Los gramos de tus bobinas no cambiarán. Estos trabajos contarán en
-            las estadísticas, y podrás descontar cualquiera más adelante.
+            {t(
+              "Los gramos de tus bobinas no cambiarán. Estos trabajos contarán en las estadísticas, y podrás descontar cualquiera más adelante.",
+              "The grams of your spools will not change. These jobs will count in the statistics, and you can deduct any of them later.",
+            )}
           </p>
         </FormDialog>
       )}

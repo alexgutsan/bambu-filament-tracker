@@ -9,6 +9,7 @@ from pydantic import BaseModel
 from app.db.backup import create_backup, restore_backup
 from app.db.database import database_path
 from app.domain.consumption import StockError
+from app.language import t
 
 router = APIRouter(prefix="/api/backup", tags=["Copia de seguridad"])
 
@@ -38,7 +39,12 @@ async def upload_backup(request: Request) -> Restored:
     async for piece in request.stream():
         content += piece
         if len(content) > MAX_BYTES:
-            raise StockError("El archivo es demasiado grande para ser una copia.")
+            raise StockError(
+                t(
+                    "El archivo es demasiado grande para ser una copia.",
+                    "The file is too large to be a backup.",
+                )
+            )
     # En otro hilo, para no parar el servidor mientras se restaura.
     previous = await run_in_threadpool(restore_backup, database_path(), bytes(content))
     return Restored(previous=previous)

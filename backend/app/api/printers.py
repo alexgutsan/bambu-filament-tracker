@@ -9,6 +9,7 @@ from sqlalchemy import select
 from app.api.dependencies import SessionDep, Text
 from app.db.models import Printer
 from app.domain.consumption import NotFoundError, StockError
+from app.language import t
 
 router = APIRouter(prefix="/api/printers", tags=["Impresoras"])
 
@@ -34,7 +35,12 @@ class PrinterRead(PrinterData):
 
 def check_date(data: PrinterData) -> None:
     if data.acquired_on > date.today():
-        raise StockError("El primer día con la impresora no puede ser futuro.")
+        raise StockError(
+            t(
+                "El primer día con la impresora no puede ser futuro.",
+                "Your first day with the printer cannot be in the future.",
+            )
+        )
 
 
 @router.get("", response_model=list[PrinterRead])
@@ -56,7 +62,9 @@ def update_printer(printer_id: int, data: PrinterData, session: SessionDep):
     check_date(data)
     printer = session.get(Printer, printer_id)
     if printer is None:
-        raise NotFoundError("Esta impresora no existe.")
+        raise NotFoundError(
+            t("Esta impresora no existe.", "This printer does not exist.")
+        )
     printer.name = data.name
     printer.model = data.model
     printer.acquired_on = data.acquired_on

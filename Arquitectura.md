@@ -74,7 +74,7 @@ job_groups ──< print_jobs
 | `backend/app/desktop.py` | Arranca la aplicación como programa, con su ventana |
 | `backend/build_program.py` | Genera el programa de Windows |
 | `backend/icon.ico` | Icono del programa |
-| `backend/LEEME.txt` | Instrucciones que acompañan al programa |
+| `backend/LEEME.txt`, `backend/README.txt` | Instrucciones que acompañan al programa, en español y en inglés |
 | `backend/requirements.txt` | Dependencias de la aplicación |
 | `backend/requirements-dev.txt` | Lo anterior más las herramientas de desarrollo |
 | `backend/pyproject.toml` | Configuración de pytest y Ruff |
@@ -96,12 +96,15 @@ job_groups ──< print_jobs
 | `backend/app/api/maintenance.py` | Calcula cuándo toca cada revisión y apunta las hechas |
 | `backend/app/api/bambu.py` | Rutas para conectar y desconectar la cuenta |
 | `backend/app/api/backup.py` | Rutas para guardar y restaurar una copia |
+| `backend/app/api/language.py` | Rutas para saber y cambiar el idioma |
+| `backend/app/language.py` | Idioma actual y `t(español, inglés)`, que elige cada texto |
 
 ### Python: reglas, datos y conexión
 
 | Archivo o carpeta | Para qué sirve |
 |---|---|
 | `backend/app/domain/consumption.py` | Reglas de consumo en Python puro |
+| `backend/app/domain/colors.py` | Nombres de los colores y cuándo dos son el mismo |
 | `backend/app/domain/maintenance.py` | Revisiones de la impresora: plazos, pasos y enlaces oficiales |
 | `backend/app/db/ledger.py` | Alta, descuento, ajuste, corrección y reversión: lo único que cambia el stock |
 | `backend/app/db/models.py` | Definición de las tablas |
@@ -112,7 +115,6 @@ job_groups ──< print_jobs
 | `backend/app/db/migrations/` | Historial de cambios de las tablas |
 | `backend/app/connectors/bambu_cloud.py` | Entra en Bambu Lab con el código del correo y descarga el historial |
 | `backend/app/connectors/token_store.py` | Guarda el pase de acceso en Windows |
-| `backend/app/connectors/color_names.py` | Pone nombre al color que envía la impresora |
 
 ### Interfaz: base
 
@@ -123,7 +125,8 @@ job_groups ──< print_jobs
 | `frontend/src/app.tsx` | Carga los datos y muestra la cabecera y la vista elegida |
 | `frontend/src/view.ts` | Lista de vistas y cuál está abierta |
 | `frontend/src/api.ts` | Único archivo que habla con Python |
-| `frontend/src/format.ts` | Formato español de gramos, precios y fechas |
+| `frontend/src/language.ts` | Idioma de la interfaz y `t(español, inglés)` |
+| `frontend/src/format.ts` | Formato de gramos, precios y fechas en el idioma elegido |
 | `frontend/src/color.ts` | Orden de las bobinas por color |
 | `frontend/src/styles.ts` | Estilo común de botones, tarjetas y títulos |
 | `frontend/src/index.css` | Colores del tema claro y oscuro, y medidas de los muebles |
@@ -185,7 +188,8 @@ En `frontend/src/components/`:
 |---|---|
 | `navigation.tsx` | Enlaces a las vistas |
 | `printer-button.tsx` | Impresora de la cabecera y ventana con sus datos |
-| `backup-bar.tsx` | Pie de página: guardar y restaurar una copia |
+| `backup-bar.tsx` | Pie de página: guardar y restaurar una copia, y el idioma |
+| `language-switch.tsx` | Selector de idioma, con el actual en oscuro |
 | `dialog.tsx` | Ventana común |
 | `form-dialog.tsx` | Ventana con formulario: guarda, espera y muestra errores |
 | `field.tsx` | Campo de formulario con su etiqueta |
@@ -577,7 +581,7 @@ En `frontend/src/components/`:
 
 - **Para qué sirve:** traer todas las impresiones con un botón, aunque se lanzaran desde el móvil con el ordenador apagado.
 - **Cómo:** se descarga el historial entero, por páginas, y se guardan solo los trabajos nuevos y terminados. Llegan sin descontar.
-- **El color:** la nube envía un código como `FFFFFFFF`. Se le pone el nombre en español más parecido, para proponer la bobina que se llame igual ("PLA Blanco").
+- **El color:** la nube envía un código como `FFFFFFFF`. Se le pone el nombre más parecido, para proponer la bobina que se llame igual ("PLA Blanco"). Desde la decisión 56 lo compara `color_key`, así que "PLA White" también coincide.
 - **Los eliminados no vuelven:** la nube siempre envía todo, así que reaparecerían cada vez.
 - **Alternativa:** leer la impresora por la red local; no necesita cuenta, pero exige tener el ordenador encendido mientras imprime.
 - **Trade-off:** no es una vía oficial y puede dejar de funcionar. Cada tres meses, más o menos, hay que pedir otro código. Los gramos son los previstos: si una impresión falla, pueden ser más que los gastados y hay que ajustarlos.
@@ -677,3 +681,14 @@ En `frontend/src/components/`:
 - **Seguridad:** se rechazan archivos dañados, de una versión más nueva o con tablas o reglas distintas de las nuestras. El acceso a Bambu Lab no va en la copia: sigue en Windows.
 - **Alternativa:** exportar a JSON o Excel; se podría leer con otros programas, pero habría que programar cómo volver a cargarlo todo sin perder movimientos.
 - **Trade-off:** restaurar sustituye, no mezcla dos inventarios. La copia no está cifrada: quien la tenga puede ver tu inventario.
+
+### 56. Español e inglés
+**Aplicada · 2026-12-30**
+
+- **Para qué sirve:** que pueda usarla quien no sabe español.
+- **Cómo:** cada texto lleva sus dos versiones juntas, `t("Bobina", "Spool")`, tanto en Python como en la interfaz. Así se ve al momento si falta una, y un test busca textos sin traducir.
+- **Qué idioma se usa:** la primera vez, el de Windows. Después, el que se elija al pie de la aplicación, guardado en `language.txt`, junto a la base de datos.
+- **Por qué lo guarda Python:** la ventana del programa no recuerda nada al cerrarse. Además, los errores y las revisiones se escriben en Python. La interfaz lo pregunta antes de cargarse y, al cambiarlo, se recarga entera.
+- **Proponer la bobina sigue igual:** `color_key` traduce los colores conocidos, así que "PLA White" y "PLA Blanco" son el mismo. También se agrupan en el mueble y en los rankings.
+- **Alternativa:** una librería como i18next, con un archivo por idioma; es mejor con muchos idiomas o traductores, pero aquí obligaría a buscar cada texto en otro archivo.
+- **Trade-off:** un tercer idioma obligaría a tocar todos los textos. Lo ya guardado, como el nombre de un filamento o una nota del historial, no se traduce. Los precios siguen en euros.

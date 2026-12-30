@@ -13,6 +13,7 @@ Qué está hecho y cuál es el siguiente paso: `docs/ESTADO.md`. Actualízalo al
 - Calidad: pytest y Ruff en Python; oxlint, Prettier y `tsc` en la interfaz
 - Se empaqueta todo en un único programa de Windows con PyInstaller y pywebview. Las dependencias de la aplicación van en `requirements.txt` y las de desarrollo en `requirements-dev.txt`
 - Las reglas de negocio van solo en Python: la interfaz muestra datos y envía formularios
+- La aplicación está en español e inglés: todo texto visible se escribe con `t("español", "inglés")`, en Python (`app/language.py`) y en la interfaz (`language.ts`). El código, los comentarios y los documentos técnicos van en español
 
 ## Datos
 - **Programa instalado:** `%LOCALAPPDATA%\Bambu Tracker`. Es el inventario bueno: no abrirlo ni cambiarlo para hacer pruebas.
@@ -62,6 +63,7 @@ npm run build         # compilar para producción
 - Antes de dar por cerrado un cambio de código, usar la skill `verify-change`.
 - Un cambio de código no llega al programa instalado hasta volver a generarlo con `build_program.py --install`.
 - Al tomar o cambiar una decisión técnica, registrarla en `Arquitectura.md`: para qué sirve, por qué, alternativas y trade-offs.
+- Si cambia `README.md` (inglés) o `backend/README.txt`, cambiar también `README.es.md` o `backend/LEEME.txt`, y al revés.
 - No modificar migraciones ya aplicadas; crear una nueva. Se aplican solas al arrancar, también a los datos del programa.
 
 ## Forma de trabajar conmigo

@@ -6,6 +6,8 @@ Python puro: no conoce la base de datos, FastAPI ni la impresora.
 from dataclasses import dataclass
 from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
 
+from app.language import t
+
 
 class StockError(ValueError):
     """Una operación de stock no cumple las reglas. El mensaje es para el usuario."""
@@ -33,18 +35,27 @@ def to_grams(value: Decimal | int | float | str) -> Decimal:
         # str() evita arrastrar el error interno de los float.
         grams = Decimal(str(value)).quantize(Decimal("0.01"), ROUND_HALF_UP)
     except InvalidOperation as error:
-        raise StockError(f"«{value}» no es una cantidad de gramos válida.") from error
+        raise StockError(_not_grams(value)) from error
 
     if not grams.is_finite():
-        raise StockError(f"«{value}» no es una cantidad de gramos válida.")
+        raise StockError(_not_grams(value))
     if grams < 0:
-        raise StockError("Los gramos no pueden ser negativos.")
+        raise StockError(
+            t("Los gramos no pueden ser negativos.", "Grams cannot be negative.")
+        )
     return grams
 
 
+def _not_grams(value: object) -> str:
+    return t(
+        f"«{value}» no es una cantidad de gramos válida.",
+        f"“{value}” is not a valid amount of grams.",
+    )
+
+
 def show_grams(grams: Decimal) -> str:
-    """Texto para los mensajes, con coma decimal: «24,65 g»."""
-    return f"{grams:.2f} g".replace(".", ",")
+    """Texto para los mensajes: «24,65 g», o «24.65 g» en inglés."""
+    return f"{grams:.2f} g".replace(".", t(",", "."))
 
 
 @dataclass(frozen=True)

@@ -1,6 +1,7 @@
 import { useState, type FormEvent, type ReactNode } from "react";
 import { buttonStyles } from "../styles";
 import { Dialog } from "./dialog";
+import { t } from "../language";
 
 type FormDialogProps = {
   title: string;
@@ -60,14 +61,14 @@ export function FormDialog({
             onClick={onClose}
             className={buttonStyles.secondary}
           >
-            Cancelar
+            {t("Cancelar", "Cancel")}
           </button>
           {/* Desactivado al guardar: un doble clic no crea dos bobinas. */}
           <button
             disabled={saving}
             className={danger ? buttonStyles.danger : buttonStyles.primary}
           >
-            {saving ? "Un momento…" : submitLabel}
+            {saving ? t("Un momento…", "One moment…") : submitLabel}
           </button>
         </div>
       </form>

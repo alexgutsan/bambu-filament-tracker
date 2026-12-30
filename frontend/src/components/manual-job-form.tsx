@@ -4,6 +4,7 @@ import { buttonStyles } from "../styles";
 import { Field } from "./field";
 import { FormDialog } from "./form-dialog";
 import { SpoolSelect } from "./spool-select";
+import { t } from "../language";
 
 type ManualJobFormProps = {
   printer: Printer;
@@ -33,8 +34,8 @@ export function ManualJobForm({
 
   return (
     <FormDialog
-      title="Añadir trabajo"
-      submitLabel="Añadir y descontar"
+      title={t("Añadir trabajo", "Add job")}
+      submitLabel={t("Añadir y descontar", "Add and deduct")}
       onClose={onClose}
       onSubmit={async (field) => {
         await api.addJob(printer.id, {
@@ -51,12 +52,18 @@ export function ManualJobForm({
     >
       <p className="text-texto-suave">
         {available.length > 0
-          ? "Para impresiones que no aparecen en Bambu Lab. Los gramos se descuentan al guardar."
-          : "No tienes bobinas en uso. Añade una antes de apuntar un trabajo."}
+          ? t(
+              "Para impresiones que no aparecen en Bambu Lab. Los gramos se descuentan al guardar.",
+              "For prints that do not appear in Bambu Lab. The grams are deducted when you save.",
+            )
+          : t(
+              "No tienes bobinas en uso. Añade una antes de apuntar un trabajo.",
+              "You have no spools in use. Add one before adding a job.",
+            )}
       </p>
-      <Field label="Nombre" name="name" required maxLength={100} />
+      <Field label={t("Nombre", "Name")} name="name" required maxLength={100} />
       <Field
-        label="Cuándo terminó"
+        label={t("Cuándo terminó", "When it finished")}
         name="finished_at"
         type="datetime-local"
         defaultValue={currentTime()}
@@ -65,11 +72,11 @@ export function ManualJobForm({
       {Array.from({ length: lines }, (_, i) => (
         <div key={i} className="grid grid-cols-[1fr_7rem] gap-3">
           <label className="grid min-w-0 content-start gap-1 text-sm">
-            <span className="font-medium">Bobina</span>
+            <span className="font-medium">{t("Bobina", "Spool")}</span>
             <SpoolSelect name={`spool_${i}`} spools={available} required />
           </label>
           <Field
-            label="Gramos"
+            label={t("Gramos", "Grams")}
             name={`grams_${i}`}
             type="number"
             min="0.01"
@@ -85,7 +92,7 @@ export function ManualJobForm({
           onClick={() => setLines(lines + 1)}
           className={buttonStyles.text}
         >
-          Añadir otra bobina
+          {t("Añadir otra bobina", "Add another spool")}
         </button>
         {lines > 1 && (
           <button
@@ -93,7 +100,7 @@ export function ManualJobForm({
             onClick={() => setLines(lines - 1)}
             className={buttonStyles.text}
           >
-            Quitar la última
+            {t("Quitar la última", "Remove the last one")}
           </button>
         )}
       </div>

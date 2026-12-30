@@ -1,20 +1,23 @@
-// Formato español para números y fechas.
+// Formato de números y fechas en el idioma elegido.
 
-const number = new Intl.NumberFormat("es-ES", { maximumFractionDigits: 2 });
-const oneDecimal = new Intl.NumberFormat("es-ES", {
+import { t } from "./language";
+
+const locale = t("es-ES", "en-GB");
+const number = new Intl.NumberFormat(locale, { maximumFractionDigits: 2 });
+const oneDecimal = new Intl.NumberFormat(locale, {
   maximumFractionDigits: 1,
 });
-const euros = new Intl.NumberFormat("es-ES", {
+const euros = new Intl.NumberFormat(locale, {
   style: "currency",
   currency: "EUR",
 });
-const day = new Intl.DateTimeFormat("es-ES", { dateStyle: "medium" });
-const dayAndTime = new Intl.DateTimeFormat("es-ES", {
+const day = new Intl.DateTimeFormat(locale, { dateStyle: "medium" });
+const dayAndTime = new Intl.DateTimeFormat(locale, {
   dateStyle: "medium",
   timeStyle: "short",
 });
 
-const percent = new Intl.NumberFormat("es-ES", {
+const percent = new Intl.NumberFormat(locale, {
   style: "percent",
   maximumFractionDigits: 1,
 });
@@ -25,9 +28,9 @@ export const formatNumber = (value: number) => oneDecimal.format(value);
 export const formatGrams = (value: string) =>
   `${number.format(Number(value))} g`;
 export const formatJobs = (count: number) =>
-  count === 1 ? "1 trabajo" : `${count} trabajos`;
+  count === 1 ? t("1 trabajo", "1 job") : `${count} ${t("trabajos", "jobs")}`;
 export const formatSpools = (count: number) =>
-  count === 1 ? "1 bobina" : `${count} bobinas`;
+  count === 1 ? t("1 bobina", "1 spool") : `${count} ${t("bobinas", "spools")}`;
 export const formatPrice = (value: string) => euros.format(Number(value));
 /** La fecha de hoy como la piden los campos: 2026-12-29. "sv" usa ese formato. */
 export const today = () => new Date().toLocaleDateString("sv");
@@ -41,7 +44,7 @@ export const formatDayRange = (from: string, to: string) =>
   day.formatRange(new Date(from), new Date(to));
 /** Convierte minutos en texto: 135 pasa a "2 h 15 min". */
 export function formatDuration(minutes: number): string {
-  if (minutes < 1) return "menos de 1 min";
+  if (minutes < 1) return t("menos de 1 min", "less than 1 min");
   const hours = Math.floor(minutes / 60);
   const rest = minutes % 60;
   return [hours > 0 && `${hours} h`, rest > 0 && `${rest} min`]

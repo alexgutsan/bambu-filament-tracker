@@ -1,3 +1,4 @@
+import { t } from "../language";
 /** Enlace a la wiki de Bambu Lab, que se abre en otra pestaña. */
 export function GuideLink({
   url,
@@ -14,7 +15,10 @@ export function GuideLink({
       className="font-semibold text-acento underline underline-offset-4"
     >
       {children}
-      <span className="sr-only"> (se abre en otra pestaña)</span>
+      <span className="sr-only">
+        {" "}
+        {t("(se abre en otra pestaña)", "(opens in a new tab)")}
+      </span>
     </a>
   );
 }

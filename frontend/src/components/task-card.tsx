@@ -2,14 +2,19 @@ import type { MaintenanceDone, MaintenanceTask } from "../api";
 import { formatDay } from "../format";
 import { buttonStyles, cardStyle } from "../styles";
 import { GuideLink } from "./guide-link";
+import { t } from "../language";
 
 const statusView: Record<
   MaintenanceTask["status"],
   { text: string; style: string; bar: string }
 > = {
-  due: { text: "Toca hacerla", style: "bg-error text-panel", bar: "bg-error" },
-  soon: { text: "Pronto", style: "bg-arcilla", bar: "bg-acento" },
-  ok: { text: "Al día", style: "bg-salvia", bar: "bg-acento" },
+  due: {
+    text: t("Toca hacerla", "Due"),
+    style: "bg-error text-panel",
+    bar: "bg-error",
+  },
+  soon: { text: t("Pronto", "Soon"), style: "bg-arcilla", bar: "bg-acento" },
+  ok: { text: t("Al día", "Up to date"), style: "bg-salvia", bar: "bg-acento" },
 };
 
 /** Una revisión: cuándo toca, qué hay que hacer y su historial. */
@@ -52,13 +57,13 @@ export function TaskCard({
       <p className="mt-3 text-sm text-texto-suave">{task.every}.</p>
       <p className="text-sm text-texto-suave">
         {task.history[0]
-          ? `Última vez: ${formatDay(task.history[0].done_on)}.`
-          : `Nunca marcada: se cuenta desde el ${formatDay(countedFrom)}.`}
+          ? `${t("Última vez", "Last time")}: ${formatDay(task.history[0].done_on)}.`
+          : `${t("Nunca marcada: se cuenta desde el", "Never logged: counting from")} ${formatDay(countedFrom)}.`}
       </p>
 
       <details className="mt-3">
         <summary className="cursor-pointer font-semibold text-acento">
-          Qué hay que hacer
+          {t("Qué hay que hacer", "What to do")}
         </summary>
         <ol className="mt-2 list-decimal space-y-1.5 pl-5">
           {task.steps.map((step) => (
@@ -70,7 +75,7 @@ export function TaskCard({
       {task.history.length > 0 && (
         <details className="mt-2">
           <summary className="cursor-pointer font-semibold text-acento">
-            Historial ({task.history.length})
+            {t("Historial", "History")} ({task.history.length})
           </summary>
           <ul className="mt-1 divide-y divide-borde/60">
             {task.history.map((done) => (
@@ -78,10 +83,10 @@ export function TaskCard({
                 {formatDay(done.done_on)}
                 <button
                   onClick={() => onDelete(done)}
-                  aria-label={`Borrar la fecha ${formatDay(done.done_on)}`}
+                  aria-label={`${t("Borrar la fecha", "Delete the date")} ${formatDay(done.done_on)}`}
                   className={buttonStyles.textDanger}
                 >
-                  Borrar
+                  {t("Borrar", "Delete")}
                 </button>
               </li>
             ))}
@@ -90,7 +95,9 @@ export function TaskCard({
       )}
 
       <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
-        <GuideLink url={task.url}>Guía oficial</GuideLink>
+        <GuideLink url={task.url}>
+          {t("Guía oficial", "Official guide")}
+        </GuideLink>
         <button
           onClick={onMark}
           className={
@@ -99,7 +106,7 @@ export function TaskCard({
               : buttonStyles.secondary
           }
         >
-          Ya la he hecho
+          {t("Ya la he hecho", "I have done it")}
         </button>
       </div>
     </article>

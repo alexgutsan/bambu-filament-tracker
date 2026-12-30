@@ -10,6 +10,7 @@ import { formatGrams } from "../format";
 import { ColorDot } from "./color-dot";
 import { FormDialog } from "./form-dialog";
 import { SpoolSelect } from "./spool-select";
+import { t } from "../language";
 
 type ApplyFormProps = {
   job: Job;
@@ -20,11 +21,7 @@ type ApplyFormProps = {
 
 /** Propone una bobina solo si hay exactamente una con ese material y color. */
 function suggestSpool(usage: Usage, spools: Spool[]): string {
-  const matches = spools.filter(
-    (spool) =>
-      `${spool.material} ${spool.color_name}`.toLowerCase() ===
-      usage.filament.toLowerCase(),
-  );
+  const matches = spools.filter((spool) => spool.color_key === usage.color_key);
   return matches.length === 1 ? String(matches[0].id) : "";
 }
 
@@ -77,20 +74,28 @@ export function ApplyForm({ job, spools, onClose, onSaved }: ApplyFormProps) {
 
   return (
     <FormDialog
-      title={`Descontar ${job.name}`}
-      submitLabel="Descontar"
+      title={`${t("Descontar", "Deduct")} ${job.name}`}
+      submitLabel={t("Descontar", "Deduct")}
       onClose={onClose}
       onSubmit={submit}
     >
       <p className="text-texto-suave">
         {available.length > 0
-          ? "Elige de qué bobina salió cada filamento."
-          : "No tienes bobinas en uso. Añade una antes de descontar."}
+          ? t(
+              "Elige de qué bobina salió cada filamento.",
+              "Choose which spool each filament came from.",
+            )
+          : t(
+              "No tienes bobinas en uso. Añade una antes de descontar.",
+              "You have no spools in use. Add one before deducting.",
+            )}
       </p>
       {job.result !== "success" && (
         <p className="rounded-2xl bg-arcilla px-4 py-3 text-sm">
-          Esta impresión no terminó. Los gramos pueden ser los de la pieza
-          entera: si gastó menos, usa «Ajustar» después de descontar.
+          {t(
+            "Esta impresión no terminó. Los gramos pueden ser los de la pieza entera: si gastó menos, usa «Ajustar» después de descontar.",
+            "This print did not finish. The grams may be those of the whole part: if it used less, choose “Adjust” after deducting.",
+          )}
         </p>
       )}
       {job.usages.map((usage) => (
@@ -106,11 +111,22 @@ export function ApplyForm({ job, spools, onClose, onSaved }: ApplyFormProps) {
               key={position}
               aria-label={
                 position === 0
-                  ? `Bobina de ${usage.filament}`
-                  : `Bobina con la que continuó ${usage.filament}`
+                  ? t(
+                      `Bobina de ${usage.filament}`,
+                      `Spool for ${usage.filament}`,
+                    )
+                  : t(
+                      `Bobina con la que continuó ${usage.filament}`,
+                      `Spool that ${usage.filament} continued with`,
+                    )
               }
               placeholder={
-                position === 0 ? undefined : "¿Con qué bobina continuaste?"
+                position === 0
+                  ? undefined
+                  : t(
+                      "¿Con qué bobina continuaste?",
+                      "Which spool did you continue with?",
+                    )
               }
               value={spoolId}
               onChange={(event) =>

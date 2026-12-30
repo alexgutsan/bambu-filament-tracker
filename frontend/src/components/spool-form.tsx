@@ -1,6 +1,7 @@
 import { api, type Spool } from "../api";
 import { Field } from "./field";
 import { FormDialog } from "./form-dialog";
+import { t } from "../language";
 
 const MATERIALS = ["PLA", "PETG", "ABS", "ASA", "TPU", "PA", "PC", "PVA"];
 
@@ -15,8 +16,16 @@ type SpoolFormProps = {
 export function SpoolForm({ spool, onClose, onSaved }: SpoolFormProps) {
   return (
     <FormDialog
-      title={spool ? "Editar bobina" : "Añadir bobina"}
-      submitLabel={spool ? "Guardar cambios" : "Añadir bobina"}
+      title={
+        spool
+          ? t("Editar bobina", "Edit spool")
+          : t("Añadir bobina", "Add spool")
+      }
+      submitLabel={
+        spool
+          ? t("Guardar cambios", "Save changes")
+          : t("Añadir bobina", "Add spool")
+      }
       onClose={onClose}
       onSubmit={async (field) => {
         const details = {
@@ -51,27 +60,31 @@ export function SpoolForm({ spool, onClose, onSaved }: SpoolFormProps) {
           ))}
         </datalist>
         <Field
-          label="Marca"
+          label={t("Marca", "Brand")}
           name="brand"
           defaultValue={spool?.brand ?? "Bambu Lab"}
           required
           maxLength={100}
         />
         <Field
-          label="Nombre del color"
+          label={t("Nombre del color", "Color name")}
           name="color_name"
           defaultValue={spool?.color_name}
           required
           maxLength={100}
         />
         <Field
-          label="Muestra del color"
+          label={t("Muestra del color", "Color sample")}
           name="color_hex"
           type="color"
           defaultValue={spool?.color_hex ?? "#1a1a1a"}
         />
         <Field
-          label={spool ? "Gramos iniciales" : "Gramos de filamento"}
+          label={
+            spool
+              ? t("Gramos iniciales", "Initial grams")
+              : t("Gramos de filamento", "Grams of filament")
+          }
           name="initial_grams"
           type="number"
           min="0.01"
@@ -80,27 +93,33 @@ export function SpoolForm({ spool, onClose, onSaved }: SpoolFormProps) {
           defaultValue={spool?.initial_grams ?? "1000"}
           hint={
             spool
-              ? "Si los cambias, lo que queda variará en la misma cantidad."
-              : "Sin contar el peso del carrete."
+              ? t(
+                  "Si los cambias, lo que queda variará en la misma cantidad.",
+                  "If you change them, what is left will change by the same amount.",
+                )
+              : t(
+                  "Sin contar el peso del carrete.",
+                  "Not counting the weight of the spool itself.",
+                )
           }
           required
           className="sm:col-span-2"
         />
         <Field
-          label="Tienda (opcional)"
+          label={t("Tienda (opcional)", "Store (optional)")}
           name="store"
           defaultValue={spool?.store ?? ""}
           maxLength={100}
           className="sm:col-span-2"
         />
         <Field
-          label="Fecha de compra (opcional)"
+          label={t("Fecha de compra (opcional)", "Purchase date (optional)")}
           name="purchase_date"
           type="date"
           defaultValue={spool?.purchase_date ?? ""}
         />
         <Field
-          label="Precio en euros (opcional)"
+          label={t("Precio en euros (opcional)", "Price in euros (optional)")}
           name="price"
           type="number"
           min="0"

@@ -14,8 +14,12 @@ from alembic.util import CommandError
 
 from app.db.database import needs_upgrade, upgrade_database
 from app.domain.consumption import StockError
+from app.language import t
 
-NOT_A_BACKUP = "Este archivo no es una copia de Bambu Tracker o está dañado."
+NOT_A_BACKUP = (
+    "Este archivo no es una copia de Bambu Tracker o está dañado.",
+    "This file is not a Bambu Tracker backup, or it is damaged.",
+)
 
 
 def create_backup(path: Path) -> bytes:
@@ -41,14 +45,17 @@ def restore_backup(path: Path, content: bytes) -> str:
         except CommandError:
             # Alembic no conoce su última migración: es de una versión posterior.
             raise StockError(
-                "Esta copia es de una versión más nueva de Bambu Tracker."
+                t(
+                    "Esta copia es de una versión más nueva de Bambu Tracker.",
+                    "This backup is from a newer version of Bambu Tracker.",
+                )
             ) from None
         except Exception:
-            raise StockError(NOT_A_BACKUP) from None
+            raise StockError(t(*NOT_A_BACKUP)) from None
         if _structure(candidate) != _structure(path):
-            raise StockError(NOT_A_BACKUP)
+            raise StockError(t(*NOT_A_BACKUP))
 
-        previous = _keep_copy(path, "restaurar")
+        previous = _keep_copy(path, t("antes-de-restaurar", "before-restoring"))
         _copy(candidate, path)
     return previous.name
 
@@ -59,13 +66,13 @@ def open_database(path: Path) -> None:
     Si hay que cambiar sus tablas, guarda antes una copia.
     """
     if path.exists() and needs_upgrade(path):
-        _keep_copy(path, "actualizar")
+        _keep_copy(path, t("antes-de-actualizar", "before-updating"))
     upgrade_database(path)
 
 
-def _keep_copy(path: Path, reason: str) -> Path:
+def _keep_copy(path: Path, name: str) -> Path:
     """Guarda una copia junto a la base de datos, antes de un cambio grande."""
-    copy = path.with_name(f"antes-de-{reason}-{datetime.now():%Y-%m-%d-%H%M%S-%f}.db")
+    copy = path.with_name(f"{name}-{datetime.now():%Y-%m-%d-%H%M%S-%f}.db")
     _copy(path, copy)
     return copy
 
@@ -83,7 +90,7 @@ def _check_file(path: Path) -> None:
         # Sin esta comprobación, un archivo vacío pasaría por una copia sin datos.
         version = connection.execute("SELECT version_num FROM alembic_version")
         if result != "ok" or version.fetchone() is None:
-            raise ValueError(NOT_A_BACKUP)
+            raise ValueError(t(*NOT_A_BACKUP))
 
 
 def _structure(path: Path) -> set[tuple[str, str, str]]:

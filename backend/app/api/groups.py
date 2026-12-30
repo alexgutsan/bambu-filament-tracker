@@ -11,6 +11,7 @@ from app.api.dependencies import SessionDep, Text
 from app.db.costs import cost_by_job, round_money
 from app.db.models import JobGroup, PrintJob
 from app.domain.consumption import NotFoundError, StockError
+from app.language import t
 
 router = APIRouter(prefix="/api/job-groups", tags=["Grupos de trabajos"])
 
@@ -74,7 +75,9 @@ def list_groups(session: SessionDep) -> list[GroupRead]:
 def find_group(session: Session, group_id: int) -> JobGroup:
     group = session.get(JobGroup, group_id)
     if group is None:
-        raise NotFoundError("Este grupo ya no existe.")
+        raise NotFoundError(
+            t("Este grupo ya no existe.", "This group no longer exists.")
+        )
     return group
 
 
@@ -88,17 +91,27 @@ def release_jobs(session: Session, group: JobGroup) -> None:
 def set_jobs(session: Session, group: JobGroup, job_ids: set[int]) -> None:
     """Pone en el grupo exactamente estos trabajos."""
     if len(job_ids) < 2:
-        raise StockError("Elige al menos dos trabajos.")
+        raise StockError(t("Elige al menos dos trabajos.", "Choose at least two jobs."))
     release_jobs(session, group)
     jobs = session.scalars(
         select(PrintJob).where(PrintJob.id.in_(job_ids), PrintJob.deleted_at.is_(None))
     ).all()
     if len(jobs) != len(job_ids):
-        raise NotFoundError("Alguno de los trabajos ya no existe.")
+        raise NotFoundError(
+            t(
+                "Alguno de los trabajos ya no existe.",
+                "One of the jobs no longer exists.",
+            )
+        )
     for job in jobs:
         # Si estuviera en dos grupos, sus gramos se sumarían dos veces.
         if job.group_id is not None:
-            raise StockError(f"«{job.name}» ya está en otro grupo.")
+            raise StockError(
+                t(
+                    f"«{job.name}» ya está en otro grupo.",
+                    f"“{job.name}” is already in another group.",
+                )
+            )
         job.group_id = group.id
 
 

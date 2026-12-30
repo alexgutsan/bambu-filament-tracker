@@ -4,6 +4,7 @@ import { formatDayAndTime, formatGrams, formatJobs } from "../format";
 import { ColorDot } from "./color-dot";
 import { Field } from "./field";
 import { FormDialog } from "./form-dialog";
+import { t } from "../language";
 
 type GroupFormProps = {
   /** El grupo que se edita; sin él, se crea uno. */
@@ -41,8 +42,14 @@ export function GroupForm({ group, jobs, onClose, onSaved }: GroupFormProps) {
 
   return (
     <FormDialog
-      title={group ? "Editar grupo" : "Agrupar trabajos"}
-      submitLabel={group ? "Guardar grupo" : "Agrupar"}
+      title={
+        group
+          ? t("Editar grupo", "Edit group")
+          : t("Agrupar trabajos", "Group jobs")
+      }
+      submitLabel={
+        group ? t("Guardar grupo", "Save group") : t("Agrupar", "Group")
+      }
       onClose={onClose}
       onSubmit={async (field) => {
         const data = { name: field("name"), job_ids: [...selected] };
@@ -52,15 +59,15 @@ export function GroupForm({ group, jobs, onClose, onSaved }: GroupFormProps) {
       }}
     >
       <Field
-        label="Nombre del conjunto"
+        label={t("Nombre del conjunto", "Group name")}
         name="name"
         defaultValue={group?.name}
-        placeholder="Lámpara del salón"
+        placeholder={t("Lámpara del salón", "Living room lamp")}
         required
         maxLength={100}
       />
       <Field
-        label="Buscar trabajos"
+        label={t("Buscar trabajos", "Search jobs")}
         type="search"
         value={search}
         onChange={(event) => setSearch(event.target.value)}
@@ -86,7 +93,8 @@ export function GroupForm({ group, jobs, onClose, onSaved }: GroupFormProps) {
                 <span className="block text-sm text-texto-suave">
                   {formatDayAndTime(job.finished_at)},{" "}
                   {formatGrams(job.total_grams)}
-                  {job.result !== "success" && ", sin éxito"}
+                  {job.result !== "success" &&
+                    t(", sin éxito", ", unsuccessful")}
                 </span>
               </span>
               <span className="flex gap-1">
@@ -99,15 +107,18 @@ export function GroupForm({ group, jobs, onClose, onSaved }: GroupFormProps) {
         ))}
         {found.length === 0 && (
           <li className="px-3 py-6 text-center text-texto-suave">
-            Ningún trabajo coincide.
+            {t("Ningún trabajo coincide.", "No matching jobs.")}
           </li>
         )}
       </ul>
       <p className="text-sm text-texto-suave">
         {selected.size === 0
-          ? "Elige al menos dos trabajos."
-          : `Elegidos: ${formatJobs(selected.size)}.`}{" "}
-        Agruparlos no cambia los gramos de tus bobinas.
+          ? t("Elige al menos dos trabajos.", "Choose at least two jobs.")
+          : `${t("Elegidos", "Selected")}: ${formatJobs(selected.size)}.`}{" "}
+        {t(
+          "Agruparlos no cambia los gramos de tus bobinas.",
+          "Grouping them does not change the grams of your spools.",
+        )}
       </p>
     </FormDialog>
   );

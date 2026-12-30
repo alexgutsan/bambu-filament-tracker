@@ -2,6 +2,7 @@ import { api, type Spool } from "../api";
 import { formatGrams } from "../format";
 import { Field } from "./field";
 import { FormDialog } from "./form-dialog";
+import { t } from "../language";
 
 type CorrectionFormProps = {
   spool: Spool;
@@ -15,10 +16,13 @@ export function CorrectionForm({
   onClose,
   onSaved,
 }: CorrectionFormProps) {
+  const name = `${spool.material} ${spool.color_name}`;
+  const left = formatGrams(spool.remaining_grams);
+
   return (
     <FormDialog
-      title="Corregir gramos"
-      submitLabel="Guardar corrección"
+      title={t("Corregir gramos", "Correct grams")}
+      submitLabel={t("Guardar corrección", "Save correction")}
       onClose={onClose}
       onSubmit={async (field) => {
         await api.correctGrams(spool.id, {
@@ -29,24 +33,29 @@ export function CorrectionForm({
       }}
     >
       <p className="text-texto-suave">
-        Según la aplicación, a {spool.material} {spool.color_name} le quedan{" "}
-        {formatGrams(spool.remaining_grams)}.
+        {t(
+          `Según la aplicación, a ${name} le quedan ${left}.`,
+          `According to the app, ${name} has ${left} left.`,
+        )}
       </p>
       <Field
-        label="Gramos que quedan de verdad"
+        label={t("Gramos que quedan de verdad", "Grams really left")}
         name="actual_grams"
         type="number"
         min="0"
         max="100000"
         step="0.01"
         defaultValue={spool.remaining_grams}
-        hint="Si la pesas, resta el peso del carrete vacío."
+        hint={t(
+          "Si la pesas, resta el peso del carrete vacío.",
+          "If you weigh it, subtract the weight of the empty spool.",
+        )}
         required
       />
       <Field
-        label="Motivo"
+        label={t("Motivo", "Reason")}
         name="reason"
-        defaultValue="Bobina pesada"
+        defaultValue={t("Bobina pesada", "Spool weighed")}
         required
         maxLength={100}
       />

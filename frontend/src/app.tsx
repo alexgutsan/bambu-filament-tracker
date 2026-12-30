@@ -22,6 +22,7 @@ import { RestockList } from "./components/restock-list";
 import { SummaryPanel } from "./components/summary-panel";
 import { buttonStyles, titleStyle } from "./styles";
 import { useView } from "./view";
+import { t } from "./language";
 
 type Data = {
   printers: Printer[];
@@ -122,13 +123,13 @@ export function App() {
         >
           <p className="text-error">{error}</p>
           <button onClick={reload} className={buttonStyles.secondary}>
-            Reintentar
+            {t("Reintentar", "Try again")}
           </button>
         </div>
       )}
       {!data && !error && (
         <p className="py-24 text-center text-texto-suave">
-          Cargando tus datos…
+          {t("Cargando tus datos…", "Loading your data…")}
         </p>
       )}
 
@@ -151,7 +152,7 @@ export function App() {
           )}
           {view === "estadisticas" && (
             <>
-              <h2 className={titleStyle}>Estadísticas</h2>
+              <h2 className={titleStyle}>{t("Estadísticas", "Statistics")}</h2>
               <div className="mt-8 mb-5 grid gap-5 md:grid-cols-[20rem_1fr]">
                 <SummaryPanel summary={data.summary} />
                 <RestockList colors={data.restock} />
