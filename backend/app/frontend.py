@@ -4,14 +4,20 @@ Mientras se desarrolla no se usa: la sirve Vite en el puerto 3000.
 """
 
 import mimetypes
+import sys
 from pathlib import Path
 
 from fastapi import FastAPI
 from fastapi.responses import Response
 from fastapi.staticfiles import StaticFiles
 
-# Lo que genera «npm run build».
-FRONTEND_FOLDER = Path(__file__).parents[2] / "frontend" / "dist"
+# Lo que genera «npm run build». En el programa empaquetado va junto a Python;
+# _MEIPASS es la carpeta donde PyInstaller deja sus archivos.
+FRONTEND_FOLDER = (
+    Path(sys._MEIPASS) / "frontend"
+    if getattr(sys, "frozen", False)
+    else Path(__file__).parents[2] / "frontend" / "dist"
+)
 
 # Windows permite que otros programas cambien el tipo de los .js, y entonces el
 # navegador se niega a ejecutarlos. Aquí se fija el correcto.

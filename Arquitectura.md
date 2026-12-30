@@ -64,6 +64,8 @@ printers ──< print_jobs ──< job_usages >── spools
 | `backend/data/` | Tus datos; no se suben a Git |
 | `backend/tests/` | Tests |
 | `.githooks/pre-commit` | Rechaza commits que parezcan llevar credenciales |
+| `backend/build_program.py` | Genera el programa de Windows |
+| `backend/icon.ico` | Icono del programa |
 | `backend/requirements.txt` | Dependencias de la aplicación |
 | `backend/requirements-dev.txt` | Lo anterior más las herramientas de desarrollo |
 | `backend/pyproject.toml` | Configuración de pytest y Ruff |
@@ -264,7 +266,8 @@ printers ──< print_jobs ──< job_usages >── spools
 - **Hecho, paso 2:** el programa guarda sus datos en `%LOCALAPPDATA%\Bambu Tracker`; el desarrollo sigue en `backend/data`, para no tocar el inventario bueno. Antes de cada migración se guarda una copia `antes-de-actualizar-….db`.
 - **Hecho, paso 3:** `app/desktop.py` abre la aplicación en su propia ventana con `pywebview`, que usa el motor de Edge incluido en Windows. Al cerrarla se para todo. Usa un puerto libre, solo se abre una vez y explica el motivo si no puede arrancar.
 - **Por qué una ventana y no el navegador:** cerrar una pestaña no pararía el programa. A cambio, es una dependencia más.
-- **Pendiente:** generar el programa.
+- **Hecho, paso 4:** `backend/build_program.py` compila la interfaz y genera `dist/Bambu Tracker` con PyInstaller. Si encuentra bases de datos, pases, el correo de Git o rutas del ordenador, descarta el programa.
+- **Una carpeta y no un solo `.exe`:** arranca más rápido, porque no se descomprime cada vez, y suele dar menos falsas alarmas del antivirus.
 - **Ya preparado:** las dependencias de desarrollo están separadas, la aplicación crea sus tablas al arrancar y `BAMBU_TRACKER_DB` permite cambiar dónde se guardan los datos.
 - **Alternativas:** Docker, útil para un servidor, pero obliga a instalarlo en cada ordenador y no llega al almacén de credenciales de Windows; o Electron y Tauri, que seguirían necesitando Python.
 - **Trade-off:** el programa ocupará bastante más que el código, y Windows puede mostrar un aviso al abrirlo si no está firmado.
