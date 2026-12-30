@@ -1,9 +1,9 @@
 import { useState } from "react";
 import { api, type Printer, type Spool } from "../api";
-import { formatGrams } from "../format";
 import { buttonStyles } from "../styles";
 import { Field } from "./field";
 import { FormDialog } from "./form-dialog";
+import { SpoolSelect } from "./spool-select";
 
 type ManualJobFormProps = {
   printer: Printer;
@@ -66,19 +66,7 @@ export function ManualJobForm({
         <div key={i} className="grid grid-cols-[1fr_7rem] gap-3">
           <label className="grid min-w-0 content-start gap-1 text-sm">
             <span className="font-medium">Bobina</span>
-            <select
-              name={`spool_${i}`}
-              required
-              className="h-11 w-full rounded-xl border border-borde bg-fondo px-3 text-base"
-            >
-              <option value="">Elige una bobina</option>
-              {available.map((spool) => (
-                <option key={spool.id} value={spool.id}>
-                  {spool.material} {spool.color_name}, {spool.brand} (quedan{" "}
-                  {formatGrams(spool.remaining_grams)})
-                </option>
-              ))}
-            </select>
+            <SpoolSelect name={`spool_${i}`} spools={available} required />
           </label>
           <Field
             label="Gramos"

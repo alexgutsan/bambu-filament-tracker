@@ -9,6 +9,7 @@ import {
 import { formatGrams } from "../format";
 import { ColorDot } from "./color-dot";
 import { FormDialog } from "./form-dialog";
+import { SpoolSelect } from "./spool-select";
 
 type ApplyFormProps = {
   job: Job;
@@ -101,39 +102,28 @@ export function ApplyForm({ job, spools, onClose, onSaved }: ApplyFormProps) {
             </span>
           </legend>
           {chosen[usage.id].map((spoolId, position) => (
-            <select
+            <SpoolSelect
               key={position}
               aria-label={
                 position === 0
                   ? `Bobina de ${usage.filament}`
                   : `Bobina con la que continuó ${usage.filament}`
               }
+              placeholder={
+                position === 0 ? undefined : "¿Con qué bobina continuaste?"
+              }
               value={spoolId}
               onChange={(event) =>
                 choose(usage.id, position, event.target.value)
               }
               required={position === 0}
-              className="h-11 w-full rounded-xl border border-borde bg-fondo px-3"
-            >
-              <option value="">
-                {position === 0
-                  ? "Elige una bobina"
-                  : "¿Con qué bobina continuaste?"}
-              </option>
-              {available
-                // No ofrece las que ya están elegidas en otro hueco.
-                .filter(
-                  (spool) =>
-                    String(spool.id) === spoolId ||
-                    !chosen[usage.id].includes(String(spool.id)),
-                )
-                .map((spool) => (
-                  <option key={spool.id} value={spool.id}>
-                    {spool.material} {spool.color_name}, {spool.brand} (quedan{" "}
-                    {formatGrams(spool.remaining_grams)})
-                  </option>
-                ))}
-            </select>
+              // No ofrece las que ya están elegidas en otro hueco.
+              spools={available.filter(
+                (spool) =>
+                  String(spool.id) === spoolId ||
+                  !chosen[usage.id].includes(String(spool.id)),
+              )}
+            />
           ))}
         </fieldset>
       ))}

@@ -39,8 +39,10 @@ async def reject_other_websites(request: Request, call_next):
     falsificarla. Las consultas no hace falta frenarlas: no cambian nada y el
     navegador no deja que otra web lea la respuesta.
     """
-    other_site = request.headers.get("sec-fetch-site") == "cross-site"
-    if other_site and request.method != "GET":
+    # «same-site» sería otro programa de este ordenador, en otro puerto. Sin
+    # cabecera no hay navegador, y «none» es una dirección escrita a mano.
+    origin = request.headers.get("sec-fetch-site", "none")
+    if origin not in ("same-origin", "none") and request.method != "GET":
         return JSONResponse({"detail": "Petición de otra web."}, status_code=403)
     return await call_next(request)
 

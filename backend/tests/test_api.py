@@ -168,8 +168,10 @@ def test_otra_web_no_puede_dar_ordenes(client):
     )
     order = "/api/printers/1/skip-pending"
 
-    refused = client.post(order, headers={"Sec-Fetch-Site": "cross-site"})
-    assert refused.status_code == 403
+    # Ni una web de fuera ni otro programa de este ordenador, en otro puerto.
+    for origin in ("cross-site", "same-site"):
+        refused = client.post(order, headers={"Sec-Fetch-Site": origin})
+        assert refused.status_code == 403
     # Nuestra interfaz sí puede.
     accepted = client.post(order, headers={"Sec-Fetch-Site": "same-origin"})
     assert accepted.status_code == 204
