@@ -12,6 +12,7 @@ from pydantic import BaseModel
 from app.api import backup, bambu, groups, jobs, maintenance, printers, spools, summary
 from app.db.database import create_db_engine, database_path, upgrade_database
 from app.domain.consumption import MissingGramsError, NotFoundError, StockError
+from app.frontend import serve_frontend
 
 
 @asynccontextmanager
@@ -78,3 +79,6 @@ class Health(BaseModel):
 def get_health() -> Health:
     """Permite comprobar que el servidor está en marcha."""
     return Health(status="ok")
+
+
+serve_frontend(app)  # La última: recibe todo lo que no es de /api.

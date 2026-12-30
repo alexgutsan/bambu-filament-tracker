@@ -42,6 +42,7 @@ printers ──< print_jobs ──< job_usages >── spools
 |---|---|
 | `Abrir Bambu Tracker.bat` | Arranca la aplicación con doble clic, sin escribir comandos |
 | `backend/app/main.py` | Arranque del servidor; reúne las rutas |
+| `backend/app/frontend.py` | Sirve la interfaz compilada |
 | `backend/app/api/` | Rutas de impresoras, bobinas y trabajos, y validación de lo que llega |
 | `backend/app/api/summary.py` | Calcula el resumen (lo que queda y lo gastado), el ranking de colores y qué reponer |
 | `backend/app/connectors/bambu_cloud.py` | Entra en Bambu Lab con el código del correo y descarga el historial |
@@ -254,12 +255,14 @@ printers ──< print_jobs ──< job_usages >── spools
 - **Trade-off:** se fijan las versiones de las dependencias directas, pero no las de las que ellas instalan.
 
 ### 19. Un único programa al final
-**Acordada · después del MVP**
+**En marcha · 2026-12-30**
 
 - **Por qué:** para usar la aplicación no debería hacer falta abrir dos terminales ni instalar Python o Node.js.
 - **Cómo:** al compilar, la interfaz se convierte en archivos normales que FastAPI puede servir, así que queda un solo proceso. Después, PyInstaller lo reúne en un programa de Windows.
+- **Hecho, paso 1:** `app/frontend.py` sirve la interfaz compilada en `http://127.0.0.1:8000`. Añade cabeceras que impiden cargar archivos de fuera o mostrar la aplicación dentro de otra web. Para desarrollar se sigue usando Vite.
+- **Pendiente:** los datos en `%LOCALAPPDATA%\Bambu Tracker`, con una copia automática antes de cada migración; ventana propia con `pywebview`, para que al cerrarla se pare todo; y generar el programa.
 - **Ya preparado:** las dependencias de desarrollo están separadas, la aplicación crea sus tablas al arrancar y `BAMBU_TRACKER_DB` permite cambiar dónde se guardan los datos.
-- **Alternativa:** Docker, útil para un servidor, pero obliga a instalar Docker en cada ordenador.
+- **Alternativas:** Docker, útil para un servidor, pero obliga a instalarlo en cada ordenador y no llega al almacén de credenciales de Windows; o Electron y Tauri, que seguirían necesitando Python.
 - **Trade-off:** el programa ocupará bastante más que el código, y Windows puede mostrar un aviso al abrirlo si no está firmado.
 
 ### 20. Decimales exactos

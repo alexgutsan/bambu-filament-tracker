@@ -47,7 +47,13 @@ Fuentes: [historial de la nube](https://github.com/Doridian/OpenBambuAPI/blob/ma
 **Seguridad:** el correo y los códigos se escriben solo en la aplicación. Nunca en el chat, en el código ni en Git.
 
 ## Un único programa
-FastAPI servirá la interfaz ya compilada y PyInstaller lo reunirá todo en un programa. Está explicado en la decisión 19 de `Arquitectura.md`.
+PyInstaller reunirá Python y la interfaz compilada en un programa con ventana propia. Está explicado en la decisión 19 de `Arquitectura.md`.
+
+1. Python sirve la interfaz compilada: **hecho**. Se prueba con `npm run build` y abriendo `http://127.0.0.1:8000`.
+2. Datos en `%LOCALAPPDATA%\Bambu Tracker`, con copia automática antes de cada migración: **siguiente**.
+3. Ventana propia y arranque.
+4. Script que genera el programa, y prueba sin Python ni Node.
+5. Acceso directo con icono y documentación.
 
 ## Dónde está cada cosa
 - **Reglas de stock:** `backend/app/db/ledger.py`. Es el único archivo que cambia gramos.
