@@ -43,6 +43,7 @@ printers ──< print_jobs ──< job_usages >── spools
 | `Abrir Bambu Tracker.bat` | Arranca la aplicación con doble clic, sin escribir comandos |
 | `backend/app/main.py` | Arranque del servidor; reúne las rutas |
 | `backend/app/frontend.py` | Sirve la interfaz compilada |
+| `backend/app/desktop.py` | Arranca la aplicación como programa, con su ventana |
 | `backend/app/api/` | Rutas de impresoras, bobinas y trabajos, y validación de lo que llega |
 | `backend/app/api/summary.py` | Calcula el resumen (lo que queda y lo gastado), el ranking de colores y qué reponer |
 | `backend/app/connectors/bambu_cloud.py` | Entra en Bambu Lab con el código del correo y descarga el historial |
@@ -261,7 +262,9 @@ printers ──< print_jobs ──< job_usages >── spools
 - **Cómo:** al compilar, la interfaz se convierte en archivos normales que FastAPI puede servir, así que queda un solo proceso. Después, PyInstaller lo reúne en un programa de Windows.
 - **Hecho, paso 1:** `app/frontend.py` sirve la interfaz compilada en `http://127.0.0.1:8000`. Añade cabeceras que impiden cargar archivos de fuera o mostrar la aplicación dentro de otra web. Para desarrollar se sigue usando Vite.
 - **Hecho, paso 2:** el programa guarda sus datos en `%LOCALAPPDATA%\Bambu Tracker`; el desarrollo sigue en `backend/data`, para no tocar el inventario bueno. Antes de cada migración se guarda una copia `antes-de-actualizar-….db`.
-- **Pendiente:** ventana propia con `pywebview`, para que al cerrarla se pare todo; y generar el programa.
+- **Hecho, paso 3:** `app/desktop.py` abre la aplicación en su propia ventana con `pywebview`, que usa el motor de Edge incluido en Windows. Al cerrarla se para todo. Usa un puerto libre, solo se abre una vez y explica el motivo si no puede arrancar.
+- **Por qué una ventana y no el navegador:** cerrar una pestaña no pararía el programa. A cambio, es una dependencia más.
+- **Pendiente:** generar el programa.
 - **Ya preparado:** las dependencias de desarrollo están separadas, la aplicación crea sus tablas al arrancar y `BAMBU_TRACKER_DB` permite cambiar dónde se guardan los datos.
 - **Alternativas:** Docker, útil para un servidor, pero obliga a instalarlo en cada ordenador y no llega al almacén de credenciales de Windows; o Electron y Tauri, que seguirían necesitando Python.
 - **Trade-off:** el programa ocupará bastante más que el código, y Windows puede mostrar un aviso al abrirlo si no está firmado.
