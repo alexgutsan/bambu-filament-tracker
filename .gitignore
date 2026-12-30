@@ -21,6 +21,7 @@ credenciales*
 secretos*
 
 # Base de datos local
+backend/data/
 *.db
 *.db-journal
 *.db-wal
