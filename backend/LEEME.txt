@@ -1,0 +1,40 @@
+BAMBU TRACKER
+Inventario de filamentos para tu impresora Bambu Lab
+
+
+PARA EMPEZAR
+1. Descomprime la carpeta entera donde quieras tener el programa.
+   No saques el .exe de ella: necesita lo que hay en "_internal".
+2. Haz doble clic en "Bambu Tracker.exe".
+3. Si sale "Windows protegió su PC", pulsa "Más información" y "Ejecutar de
+   todas formas". Aparece porque el programa no tiene una firma de pago.
+4. Configura tu impresora y añade tus bobinas.
+5. En Trabajos, pulsa "Traer de Bambu Lab" para conectar tu cuenta. Se entra
+   con un código que llega a tu correo: nunca se pide la contraseña.
+
+Necesita Windows 10 u 11 de 64 bits.
+
+
+TUS DATOS
+Están solo en tu ordenador, en esta carpeta:
+   %LOCALAPPDATA%\Bambu Tracker
+Puedes pegar esa línea en la barra del Explorador para abrirla.
+
+Usa "Guardar una copia", al pie de la aplicación, de vez en cuando. Para
+llevarte los datos a otro ordenador, guarda una copia y restáurala allí.
+
+
+PARA ACTUALIZAR
+Cierra el programa y cambia su carpeta por la nueva. Tus datos se conservan.
+
+
+PARA QUITARLO
+1. En la aplicación, pulsa tu impresora y luego "Desconectar", para olvidar el
+   acceso a Bambu Lab.
+2. Borra la carpeta del programa.
+3. Si no quieres conservar tus datos, borra también su carpeta.
+
+
+Es un proyecto personal, sin relación con Bambu Lab. El historial se lee de un
+servicio que Bambu Lab no documenta y que puede dejar de funcionar.
+Las revisiones y sus plazos son los de la P2S.

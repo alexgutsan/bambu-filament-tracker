@@ -2,6 +2,17 @@
 
 Monitor de inventario y consumo de filamento para impresoras Bambu Lab (MVP centrado en P2S, preparado para multi-impresora).
 
+## El programa
+Para usar la aplicación basta con el programa de Windows: no necesita Python ni Node.js. Se genera con esto, desde `backend/`:
+
+```powershell
+.venv\Scripts\python build_program.py --install
+```
+
+Lo instala con un acceso directo en el escritorio y deja `dist/Bambu Tracker.zip` para compartirlo. Guarda sus datos en `%LOCALAPPDATA%\Bambu Tracker`.
+
+Lo que sigue es para cambiar el código.
+
 ## Instalación
 Requiere Python 3.13 y Node.js 22.12 o superior. Solo hace falta la primera vez:
 
@@ -30,7 +41,7 @@ También se puede arrancar a mano. Hay dos programas: cada uno se arranca en su 
 npm run dev
 ```
 
-Los datos se guardan en `backend/data/bambu-tracker.db`, que se crea al arrancar. Para hacer una copia de seguridad, pulsa "Guardar una copia" al pie de la aplicación; con "Restaurar una copia" se recupera.
+Al desarrollar, los datos se guardan en `backend/data/bambu-tracker.db`, que se crea al arrancar. Para hacer una copia de seguridad, pulsa "Guardar una copia" al pie de la aplicación; con "Restaurar una copia" se recupera.
 
 ## Comprobar el código
 ```powershell

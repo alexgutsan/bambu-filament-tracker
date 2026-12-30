@@ -1,11 +1,13 @@
 """Genera el programa de Windows en dist/Bambu Tracker.
 
-    .venv\\Scripts\\python build_program.py
+    .venv\\Scripts\\python build_program.py             # solo lo genera
+    .venv\\Scripts\\python build_program.py --install   # y lo instala aquí
 
 Compila la interfaz, la reúne con Python mediante PyInstaller y comprueba que
-el resultado no lleve datos personales.
+el resultado no lleve datos personales. También deja un .zip para compartirlo.
 """
 
+import os
 import re
 import shutil
 import subprocess
@@ -83,14 +85,62 @@ def find_private_data(folder: Path) -> list[str]:
     return suspects
 
 
+def install() -> None:
+    """Pone el programa en la carpeta de programas del usuario.
+
+    Tus datos están en otra carpeta: aquí no se tocan.
+    """
+    target = Path(os.environ["LOCALAPPDATA"]) / "Programs" / NAME
+    new = target.with_name(f"{NAME} (nuevo)")
+    old = target.with_name(f"{NAME} (antiguo)")
+    for leftover in (new, old):  # De una instalación que se quedó a medias.
+        shutil.rmtree(leftover, ignore_errors=True)
+    shutil.copytree(PROGRAM, new)
+    if target.exists():
+        try:
+            target.rename(old)
+        except PermissionError:
+            shutil.rmtree(new)
+            sys.exit("Cierra Bambu Tracker y vuelve a ejecutar este comando.")
+    new.rename(target)
+    shutil.rmtree(old, ignore_errors=True)
+    create_shortcuts(target / f"{NAME}.exe")
+    print(f"Instalado en {target}, con acceso directo en el escritorio.")
+
+
+def create_shortcuts(program: Path) -> None:
+    """Accesos directos en el escritorio y en el menú Inicio."""
+    # Windows sabe dónde están esas carpetas, aunque las guarde OneDrive.
+    script = """
+        $shell = New-Object -ComObject WScript.Shell
+        foreach ($folder in 'Desktop', 'Programs') {
+            $path = Join-Path ([Environment]::GetFolderPath($folder)) "$env:APP.lnk"
+            $link = $shell.CreateShortcut($path)
+            $link.TargetPath = $env:TARGET
+            $link.WorkingDirectory = Split-Path $env:TARGET
+            $link.Save()
+        }
+    """
+    subprocess.run(
+        ["powershell", "-NoProfile", "-Command", script],
+        env=os.environ | {"APP": NAME, "TARGET": str(program)},
+        check=True,
+    )
+
+
 def main() -> None:
     build_frontend()
     build_program()
+    shutil.copy(BACKEND / "LEEME.txt", PROGRAM)
     if suspects := find_private_data(PROGRAM):
         shutil.rmtree(PROGRAM)  # Así no se puede compartir por error.
         sys.exit("Programa descartado: datos personales en " + ", ".join(suspects))
     size = sum(path.stat().st_size for path in PROGRAM.rglob("*") if path.is_file())
     print(f"\nPrograma listo en {PROGRAM} ({size / 1024**2:.0f} MB)")
+    # Para compartirlo, con las instrucciones dentro.
+    shutil.make_archive(str(PROGRAM), "zip", OUTPUT, NAME)
+    if "--install" in sys.argv:
+        install()
 
 
 if __name__ == "__main__":

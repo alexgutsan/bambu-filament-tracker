@@ -11,7 +11,7 @@ Qué está hecho y cuál es el siguiente paso: `docs/ESTADO.md`. Actualízalo al
 - `backend/`: Python 3.13 + FastAPI; SQLite + SQLAlchemy + Alembic
 - `frontend/`: React + Vite + TypeScript + Tailwind CSS + Motion
 - Calidad: pytest y Ruff en Python; oxlint, Prettier y `tsc` en la interfaz
-- Objetivo final: empaquetarlo todo en un único programa. Las dependencias de la aplicación van en `requirements.txt` y las de desarrollo en `requirements-dev.txt`
+- Se empaqueta todo en un único programa de Windows. El programa y el desarrollo usan bases de datos distintas. Las dependencias de la aplicación van en `requirements.txt` y las de desarrollo en `requirements-dev.txt`
 - Las reglas de negocio van solo en Python: la interfaz muestra datos y envía formularios
 
 ## Comandos
@@ -30,6 +30,7 @@ npm run dev
 .venv\Scripts\python -m pytest          # tests
 .venv\Scripts\python -m ruff check .    # detectar errores
 .venv\Scripts\python -m ruff format .   # dar formato
+.venv\Scripts\python build_program.py --install   # generar el programa de Windows e instalarlo
 .venv\Scripts\python -m alembic revision --autogenerate -m "Descripción"   # nueva migración tras cambiar models.py
 
 # Desde frontend/

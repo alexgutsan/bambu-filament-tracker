@@ -66,6 +66,7 @@ printers ──< print_jobs ──< job_usages >── spools
 | `.githooks/pre-commit` | Rechaza commits que parezcan llevar credenciales |
 | `backend/build_program.py` | Genera el programa de Windows |
 | `backend/icon.ico` | Icono del programa |
+| `backend/LEEME.txt` | Instrucciones que acompañan al programa |
 | `backend/requirements.txt` | Dependencias de la aplicación |
 | `backend/requirements-dev.txt` | Lo anterior más las herramientas de desarrollo |
 | `backend/pyproject.toml` | Configuración de pytest y Ruff |
@@ -257,8 +258,8 @@ printers ──< print_jobs ──< job_usages >── spools
 - **Alternativas:** Conda, pensado sobre todo para ciencia de datos; o uv, más rápido pero otra herramienta que instalar.
 - **Trade-off:** se fijan las versiones de las dependencias directas, pero no las de las que ellas instalan.
 
-### 19. Un único programa al final
-**En marcha · 2026-12-30**
+### 19. Un único programa
+**Aplicada · 2026-12-30**
 
 - **Por qué:** para usar la aplicación no debería hacer falta abrir dos terminales ni instalar Python o Node.js.
 - **Cómo:** al compilar, la interfaz se convierte en archivos normales que FastAPI puede servir, así que queda un solo proceso. Después, PyInstaller lo reúne en un programa de Windows.
@@ -267,6 +268,7 @@ printers ──< print_jobs ──< job_usages >── spools
 - **Hecho, paso 3:** `app/desktop.py` abre la aplicación en su propia ventana con `pywebview`, que usa el motor de Edge incluido en Windows. Al cerrarla se para todo. Usa un puerto libre, solo se abre una vez y explica el motivo si no puede arrancar.
 - **Por qué una ventana y no el navegador:** cerrar una pestaña no pararía el programa. A cambio, es una dependencia más.
 - **Hecho, paso 4:** `backend/build_program.py` compila la interfaz y genera `dist/Bambu Tracker` con PyInstaller. Si encuentra bases de datos, pases, el correo de Git o rutas del ordenador, descarta el programa.
+- **Hecho, paso 5:** con `--install` se instala en `%LOCALAPPDATA%\Programs`, que no pide permisos de administrador, con accesos directos. También deja `dist/Bambu Tracker.zip`, con instrucciones, para compartirlo.
 - **Una carpeta y no un solo `.exe`:** arranca más rápido, porque no se descomprime cada vez, y suele dar menos falsas alarmas del antivirus.
 - **Ya preparado:** las dependencias de desarrollo están separadas, la aplicación crea sus tablas al arrancar y `BAMBU_TRACKER_DB` permite cambiar dónde se guardan los datos.
 - **Alternativas:** Docker, útil para un servidor, pero obliga a instalarlo en cada ordenador y no llega al almacén de credenciales de Windows; o Electron y Tauri, que seguirían necesitando Python.

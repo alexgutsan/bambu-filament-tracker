@@ -3,7 +3,7 @@
 Punto de partida para continuar. Última actualización: 2026-12-30.
 
 ## Para retomarlo
-1. Abre la aplicación con `Abrir Bambu Tracker.bat`.
+1. Para usar la aplicación, abre el programa desde el escritorio. Para probar cambios, `Abrir Bambu Tracker.bat`: usa otros datos.
 2. Lee "Siguiente paso", más abajo.
 3. En Claude Code, escribe: *"Lee `docs/ESTADO.md` y continuamos por el siguiente paso"*.
 
@@ -23,14 +23,14 @@ Punto de partida para continuar. Última actualización: 2026-12-30.
 | Interfaz en cuatro vistas, con un mueble por material | Hecho |
 | Conexión con la nube de Bambu Lab | Hecho y probado con la cuenta real |
 | Guardar y restaurar una copia de los datos | Hecho |
-| Un único programa de Windows | **Pendiente**, después del MVP |
+| Un único programa de Windows, con su ventana | Hecho |
 
 Se cumplen los criterios de aceptación de `docs/SPEC.md`.
 
-## Siguiente paso: un único programa
-Está descrito más abajo. Antes, conviene dejar el inventario al día:
-1. Apunta en cada bobina lo que le queda hoy, con "Corregir gramos".
-2. En Trabajos, pulsa "Marcar todos como ya contados". Desde entonces, solo hay que descontar los trabajos nuevos.
+## Siguiente paso
+No queda ninguno pendiente. Ideas, si hacen falta:
+- Probar el programa en otro ordenador y en Windows 10.
+- Separar los trabajos por impresora, si algún día hay más de una.
 
 ## Historial de Bambu Lab
 **Probado con la cuenta real el 2026-12-29:** aparecen todos los trabajos. Falta confirmar que los gramos y los colores se parecen a los reales.
@@ -46,14 +46,13 @@ Fuentes: [historial de la nube](https://github.com/Doridian/OpenBambuAPI/blob/ma
 
 **Seguridad:** el correo y los códigos se escriben solo en la aplicación. Nunca en el chat, en el código ni en Git.
 
-## Un único programa
-PyInstaller reunirá Python y la interfaz compilada en un programa con ventana propia. Está explicado en la decisión 19 de `Arquitectura.md`.
+## El programa de Windows
+Está explicado en la decisión 19 de `Arquitectura.md`.
 
-1. Python sirve la interfaz compilada: **hecho**. Se prueba con `npm run build` y abriendo `http://127.0.0.1:8000`.
-2. Datos en `%LOCALAPPDATA%\Bambu Tracker`, con copia automática antes de cada migración: **hecho**. El desarrollo sigue usando `backend/data`.
-3. Ventana propia y arranque: **hecho**. Se prueba con `npm run build` y, desde `backend/`, `.venv\Scripts\python -m app.desktop`.
-4. Script que genera el programa, y prueba sin Python ni Node: **hecho**. Desde `backend/`, `.venv\Scripts\python build_program.py`; el resultado queda en `dist/Bambu Tracker`.
-5. Acceso directo y documentación: **siguiente**.
+- **Instalado en:** `%LOCALAPPDATA%\Programs\Bambu Tracker`
+- **Sus datos:** `%LOCALAPPDATA%\Bambu Tracker`. Aquí está el inventario bueno.
+- **Tras cambiar el código:** cierra el programa y, desde `backend/`, ejecuta `.venv\Scripts\python build_program.py --install`.
+- **Para compartirlo:** `dist/Bambu Tracker.zip`, que se genera con lo anterior.
 
 ## Dónde está cada cosa
 - **Reglas de stock:** `backend/app/db/ledger.py`. Es el único archivo que cambia gramos.
@@ -63,7 +62,7 @@ PyInstaller reunirá Python y la interfaz compilada en un programa con ventana p
 - **Conexión con Bambu Lab:** `backend/app/connectors/bambu_cloud.py`
 - **Vistas y piezas visuales:** `frontend/src/components/`
 - **Colores y medidas de los muebles:** `frontend/src/index.css`
-- **Tus datos:** `backend/data/bambu-tracker.db`. No está en Git: guarda una copia de vez en cuando, con el botón del pie de la aplicación.
+- **Datos de desarrollo:** `backend/data/bambu-tracker.db`. No está en Git. Los del programa van aparte: guarda una copia de vez en cuando, con el botón del pie de la aplicación.
 
 ## Decisiones de diseño que mantener
 - Muebles de madera, uno por material, con 4 o 5 bobinas por balda. PLA a la izquierda y los demás a la derecha.
