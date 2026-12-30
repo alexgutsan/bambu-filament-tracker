@@ -117,6 +117,14 @@ export function JobsSection({
         )}
       </div>
 
+      {jobs.length > 0 && (
+        <p className="mt-4 max-w-3xl text-sm text-texto-suave">
+          Si repites una impresión anterior pulsando en imprimir de nuevo, Bambu
+          Lab no la cuenta como otro trabajo. Apúntala a mano: abre el trabajo y
+          pulsa «Repeticiones».
+        </p>
+      )}
+
       {message && (
         <p role="status" className="mt-3">
           {message}

@@ -131,3 +131,14 @@ def test_rechaza_grupos_no_validos(lamp):
     assert lamp.put(f"{URL}/1", json=missing).status_code == 404
     assert group_of(lamp) == {"Base": 1, "Pantalla": 1, "Pie": None}
     assert len(lamp.get(URL).json()) == 1
+
+
+def test_un_trabajo_repetido_suma_todas_sus_veces(lamp):
+    create(lamp, "Base", "Pantalla")
+    [base] = job_ids(lamp, "Base")
+    lamp.put(f"/api/jobs/{base}/times", json={"times": 3})
+
+    group = lamp.get(URL).json()[0]
+    # 3 x 100 g + 50 g, y 3 x 2 h + 1 h.
+    assert (group["total_grams"], group["print_minutes"]) == ("350.00", 420)
+    assert lamp.get("/api/summary").json()["print_minutes"] == 420

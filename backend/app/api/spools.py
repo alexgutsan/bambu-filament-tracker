@@ -10,7 +10,7 @@ from sqlalchemy import func, select
 
 from app.api.dependencies import Grams, SessionDep, Text
 from app.db import ledger
-from app.db.models import LedgerEntry, LedgerType, Spool
+from app.db.models import LedgerEntry, LedgerType, PrintJob, Spool
 from app.domain.consumption import NotFoundError
 
 router = APIRouter(prefix="/api/spools", tags=["Bobinas"])
@@ -73,9 +73,10 @@ def list_spools(session: SessionDep) -> list[SpoolInList]:
     """Bobinas en uso y archivadas, las más nuevas primero."""
     uses = ledger.grams_by_job_and_spool()
     rows = session.execute(
-        select(Spool, func.count(uses.c.job_id))
+        select(Spool, func.coalesce(func.sum(PrintJob.times), 0))
         # outerjoin conserva las bobinas sin trabajos, con un recuento de 0.
         .outerjoin(uses, uses.c.spool_id == Spool.id)
+        .outerjoin(PrintJob, PrintJob.id == uses.c.job_id)
         .where(Spool.deleted_at.is_(None))
         .group_by(Spool.id)
         .order_by(Spool.id.desc())

@@ -17,6 +17,7 @@ Aplicación web local para monitorizar el consumo de filamento en una impresora 
     2. Añadir a mano un trabajo que no esté en ese historial. Se elige la bobina y se descuenta al guardar.
     3. Ver lista de trabajos (nombre, fecha, duración, estado, impresora, consumo total y coste aproximado).
     4. Agrupar trabajos que forman un mismo conjunto y ver la suma de su consumo, coste y tiempo. Es informativo: no cambia el stock.
+    5. Indicar cuántas veces se imprimió un trabajo, porque Bambu Lab no siempre envía las repeticiones. Multiplica su consumo, coste y tiempo.
 - **Desglose y descuento de consumo:**
   - Registrar por trabajo y filamento un solo dato de gramos: todo lo que sale de la bobina, purga incluida.
   - Un trabajo anterior al inventario se puede marcar como **ya contado**: no descuenta, pero cuenta en las estadísticas.

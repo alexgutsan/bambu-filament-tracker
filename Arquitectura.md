@@ -83,6 +83,9 @@ printers ──< print_jobs ──< job_usages >── spools
 | `frontend/src/components/expandable-row.tsx` | Fila que se despliega, común a trabajos y grupos |
 | `frontend/src/components/group-row.tsx` | Un grupo, con sus totales y sus trabajos |
 | `frontend/src/components/group-form.tsx` | Crea o edita un grupo |
+| `frontend/src/components/task-card.tsx` | Tarjeta de una revisión |
+| `frontend/src/components/spool-select.tsx` | Lista desplegable para elegir una bobina |
+| `frontend/src/components/times-form.tsx` | Indica cuántas veces se imprimió un trabajo |
 | `frontend/src/components/restock-list.tsx` | Lista de colores que conviene pedir |
 | `frontend/src/components/spool-details.tsx` | Ficha de una bobina, con sus datos y acciones |
 | `frontend/src/color.ts` | Orden de las bobinas por color |
@@ -496,7 +499,7 @@ printers ──< print_jobs ──< job_usages >── spools
 
 - **Para qué sirve:** que otra página abierta en el navegador no pueda cambiar ni leer tus datos mientras la aplicación está en marcha.
 - **Por qué hacía falta:** el servidor solo escucha en este ordenador, pero el navegador también está en él y puede enviarle peticiones de cualquier web.
-- **Cómo:** `main.py` rechaza los cambios que el navegador marca como venidos de otra web (`Sec-Fetch-Site`) y las peticiones dirigidas a un nombre que no sea `localhost` o `127.0.0.1`.
+- **Cómo:** `main.py` rechaza los cambios que el navegador no marca como venidos de la propia aplicación (`Sec-Fetch-Site`), también los de otra página servida en este ordenador, y las peticiones dirigidas a un nombre que no sea `localhost` o `127.0.0.1`.
 - **Alternativa:** usuario y contraseña para entrar; más protección, pero molesto en una aplicación local de una sola persona.
 - **Trade-off:** no protege de otros programas instalados en el ordenador. Tampoco se puede abrir desde el móvil, porque usaría otra dirección.
 
@@ -549,3 +552,13 @@ printers ──< print_jobs ──< job_usages >── spools
 - **Los fallidos suman:** así se ve lo que costó de verdad el conjunto.
 - **Alternativas:** unir los trabajos en uno solo, que rompería su historial de movimientos y volvería a traerlos de Bambu Lab; o agrupar solo por nombres parecidos, que podría equivocarse.
 - **Trade-off:** hay que agrupar a mano.
+
+### 54. Trabajos repetidos
+**Aplicada · 2026-12-30**
+
+- **Para qué sirve:** contar las repeticiones que Bambu Lab no envía como un trabajo nuevo. Se indica a mano cuántas veces se imprimió.
+- **Cómo:** el trabajo guarda las veces y sus gramos pasan a ser los de todas. Así, el coste, los grupos, las revisiones y las estadísticas suman bien sin reglas nuevas. El tiempo también se multiplica.
+- **Con el stock:** si está sin descontar, se restará todo al descontarlo. Si ya lo estaba, la diferencia se anota como un ajuste en `stock_ledger`, en la última bobina usada. Si no hay gramos suficientes, no cambia nada.
+- **Recuentos:** un trabajo impreso 3 veces cuenta como 3 en las estadísticas, los rankings y las bobinas.
+- **Alternativa:** crear una copia por repetición; cada una podría tener su fecha y su bobina, pero llenaría la lista. Para eso ya sirve "Añadir trabajo".
+- **Trade-off:** todas las veces comparten la fecha de la original. Las revisiones que cuentan horas o gramos las suman en ese día.

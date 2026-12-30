@@ -87,7 +87,7 @@ def get_summary(session: SessionDep) -> Summary:
         ).where(Spool.deleted_at.is_(None), Spool.is_archived.is_(False))
     ).one()
 
-    job_count = session.scalar(select(func.count(PrintJob.id)).where(spent()))
+    job_count = session.scalar(select(func.sum(PrintJob.times)).where(spent()))
     total = session.scalar(
         select(func.sum(JobUsage.grams)).join(PrintJob).where(spent())
     )
@@ -107,7 +107,7 @@ def get_summary(session: SessionDep) -> Summary:
         spool_count=spool_count,
         remaining_grams=remaining or Decimal(0),
         initial_grams=initial or Decimal(0),
-        job_count=job_count,
+        job_count=job_count or 0,
         total_grams=total,
         money_spent=money_spent(session),
         spools_price=spools_price,
@@ -146,6 +146,9 @@ def rank_colors(session: SessionDep) -> list[ColorUse]:
     for spool, job_id, delta in rows:
         uses.append((spool.material, spool.color_name, spool.color_hex, job_id, -delta))
 
+    # Un trabajo repetido cuenta tantas veces como se imprimió.
+    times = dict(session.execute(select(PrintJob.id, PrintJob.times)).all())
+
     groups: dict[str, list[tuple]] = {}
     for use in uses:
         material, name, *_ = use
@@ -163,7 +166,9 @@ def rank_colors(session: SessionDep) -> list[ColorUse]:
                 color_hex=color_hex,
                 # Un conjunto no repite: si un trabajo gastó dos bobinas del
                 # mismo color, cuenta una sola vez.
-                job_count=len({job_id for *_, job_id, _ in group}),
+                job_count=sum(
+                    times[id_] for id_ in {job_id for *_, job_id, _ in group}
+                ),
                 total_grams=sum(grams for *_, grams in group),
             )
         )

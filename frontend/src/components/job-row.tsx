@@ -10,6 +10,7 @@ import { ExpandableRow } from "./expandable-row";
 import { Field } from "./field";
 import { FormDialog } from "./form-dialog";
 import type { IconName } from "./icon";
+import { TimesForm } from "./times-form";
 
 const resultView: Record<
   Job["result"],
@@ -38,7 +39,7 @@ type JobRowProps = {
 export function JobRow({ job, spools, onChange }: JobRowProps) {
   // Qué ventana está abierta. Para ajustar, se guarda el consumo elegido.
   const [open, setOpen] = useState<
-    "apply" | "revert" | "skip" | "delete" | Usage | null
+    "apply" | "revert" | "skip" | "delete" | "times" | Usage | null
   >(null);
   const close = () => setOpen(null);
   const result = resultView[job.result];
@@ -54,7 +55,7 @@ export function JobRow({ job, spools, onChange }: JobRowProps) {
     <ExpandableRow
       icon={result.icon}
       iconStyle={result.style}
-      title={job.name}
+      title={job.times > 1 ? `${job.name} (${job.times} veces)` : job.name}
       info={
         <>
           {result.text}, {formatDayAndTime(job.finished_at)}
@@ -62,6 +63,7 @@ export function JobRow({ job, spools, onChange }: JobRowProps) {
             <span className="block">
               {job.result === "success" ? "Tardó" : "Duró"}{" "}
               {formatDuration(job.duration_minutes)}
+              {job.times > 1 && " en total"}
             </span>
           )}
         </>
@@ -120,6 +122,12 @@ export function JobRow({ job, spools, onChange }: JobRowProps) {
             >
               Eliminar
             </button>
+            <button
+              onClick={() => setOpen("times")}
+              className={buttonStyles.text}
+            >
+              Repeticiones
+            </button>
             {job.stock_status === "pending" && (
               <button
                 onClick={() => setOpen("skip")}
@@ -151,6 +159,9 @@ export function JobRow({ job, spools, onChange }: JobRowProps) {
 
       {open === "delete" && (
         <DeleteJobForm job={job} onClose={close} onSaved={onChange} />
+      )}
+      {open === "times" && (
+        <TimesForm job={job} onClose={close} onSaved={onChange} />
       )}
       {open === "apply" && (
         <ApplyForm

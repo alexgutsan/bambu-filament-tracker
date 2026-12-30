@@ -58,6 +58,8 @@ export type Job = {
   stock_status: "pending" | "applied" | "reverted" | "skipped";
   /** El grupo al que pertenece; null si va suelto. */
   group_id: number | null;
+  /** Veces que se imprimió. Los gramos, el coste y el tiempo ya suman todas. */
+  times: number;
   total_grams: string;
   /** Coste aproximado del filamento; null si ninguna bobina tiene precio. */
   cost: string | null;
@@ -268,6 +270,8 @@ export const api = {
     request<void>(`/jobs/${id}/revert`, "POST", { reason }),
   deleteJob: (id: number, returnGrams: boolean) =>
     request<void>(`/jobs/${id}?return_grams=${returnGrams}`, "DELETE"),
+  setJobTimes: (id: number, times: number) =>
+    request<void>(`/jobs/${id}/times`, "PUT", { times }),
   adjustUsage: (id: number, data: { grams: string; reason: string }) =>
     request<void>(`/usages/${id}/adjustments`, "POST", data),
 };

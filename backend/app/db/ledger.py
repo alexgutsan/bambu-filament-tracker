@@ -333,6 +333,25 @@ def adjust_usage(
     usage.grams = corrected
 
 
+def set_job_times(session: Session, job_id: int, times: int) -> None:
+    """Indica cuántas veces se imprimió un trabajo y multiplica sus gramos.
+
+    Bambu Lab no siempre envía las repeticiones. Si el trabajo ya está
+    descontado, la diferencia se anota en la última bobina que usó.
+    """
+    if times < 1:
+        raise StockError("Un trabajo se imprime al menos una vez.")
+    job = _get(session, PrintJob, job_id, "el trabajo")
+    for usage in job.usages:
+        # Regla de tres sobre los gramos actuales: respeta los ajustes a mano.
+        grams = to_grams(usage.grams * times / job.times)
+        if job.stock_status == StockStatus.APPLIED:
+            adjust_usage(session, usage.id, grams, f"Impreso {times}x en total")
+        else:
+            usage.grams = grams
+    job.times = times
+
+
 def revert_job(session: Session, job_id: int, reason: str) -> None:
     """Devuelve a cada bobina lo que el trabajo le descontó, ajustes incluidos."""
     job = _get(session, PrintJob, job_id, "el trabajo")

@@ -44,6 +44,7 @@ class JobRead(BaseModel):
     result: PrintResult
     stock_status: StockStatus
     group_id: int | None
+    times: int  # Veces que se imprimió. Los demás datos ya suman todas.
     total_grams: Decimal
     # Coste aproximado del filamento; None si ninguna bobina tiene precio.
     cost: Decimal | None
@@ -75,6 +76,10 @@ class ManualJob(BaseModel):
 class ApplyRequest(BaseModel):
     # {id_consumo: [id_bobina, ...]}, en el orden en que se usaron.
     spools_by_usage: dict[int, list[int]]
+
+
+class TimesRequest(BaseModel):
+    times: Annotated[int, Field(ge=1, le=100)]
 
 
 class RevertRequest(BaseModel):
@@ -127,6 +132,7 @@ def list_jobs(session: SessionDep):
             result=job.result,
             stock_status=job.stock_status,
             group_id=job.group_id,
+            times=job.times,
             total_grams=sum(usage.grams for usage in job.usages),
             cost=None if (cost := costs.get(job.id)) is None else round_money(cost),
             usages=[UsageRead.model_validate(usage) for usage in job.usages],
@@ -175,6 +181,12 @@ def add_manual_job(printer_id: int, data: ManualJob, session: SessionDep) -> Non
 @router.post("/jobs/{job_id}/apply", status_code=204)
 def apply_job(job_id: int, data: ApplyRequest, session: SessionDep) -> None:
     ledger.apply_job(session, job_id, data.spools_by_usage)
+
+
+@router.put("/jobs/{job_id}/times", status_code=204)
+def set_job_times(job_id: int, data: TimesRequest, session: SessionDep) -> None:
+    """Indica cuántas veces se imprimió un trabajo."""
+    ledger.set_job_times(session, job_id, data.times)
 
 
 @router.post("/jobs/{job_id}/revert", status_code=204)

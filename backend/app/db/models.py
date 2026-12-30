@@ -145,6 +145,7 @@ class PrintJob(Base):
     __table_args__ = (
         # Impide guardar dos veces el mismo trabajo de la misma impresora.
         UniqueConstraint("printer_id", "external_job_id"),
+        CheckConstraint("times >= 1", name="times_positive"),
     )
 
     id: Mapped[int] = mapped_column(primary_key=True)
@@ -158,6 +159,8 @@ class PrintJob(Base):
     stock_status: Mapped[StockStatus] = mapped_column(
         text_enum(StockStatus), default=StockStatus.PENDING
     )
+    # Veces que se imprimió. Los gramos de sus consumos ya son los de todas.
+    times: Mapped[int] = mapped_column(default=1)
     # Vacío si el trabajo va suelto. No puede estar en dos grupos.
     group_id: Mapped[int | None] = mapped_column(ForeignKey("job_groups.id"))
     # Con fecha, el trabajo está eliminado, igual que en las bobinas.
@@ -166,10 +169,14 @@ class PrintJob(Base):
 
     @property
     def duration_minutes(self) -> int | None:
-        """Lo que tardó, o cuánto llevaba al fallar. None si no se sabe."""
+        """Lo que tardó, o cuánto llevaba al fallar, sumando todas las veces.
+
+        None si no se sabe.
+        """
         if self.started_at is None or self.started_at > self.finished_at:
             return None
-        return round((self.finished_at - self.started_at).total_seconds() / 60)
+        once = round((self.finished_at - self.started_at).total_seconds() / 60)
+        return once * self.times
 
     usages: Mapped[list["JobUsage"]] = relationship(
         back_populates="job",

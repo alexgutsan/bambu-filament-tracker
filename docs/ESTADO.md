@@ -1,6 +1,6 @@
 # Estado del proyecto
 
-Punto de partida para continuar. Última actualización: 2026-12-29.
+Punto de partida para continuar. Última actualización: 2026-12-30.
 
 ## Para retomarlo
 1. Abre la aplicación con `Abrir Bambu Tracker.bat`.
@@ -16,6 +16,7 @@ Punto de partida para continuar. Última actualización: 2026-12-29.
 | Bobinas: crear, editar, corregir gramos, archivar, eliminar y ver su historial | Hecho |
 | Trabajos: traer de Bambu Lab, añadir a mano, descontar, marcar como ya contados, ajustar, revertir y eliminar | Hecho |
 | Estadísticas: lo que queda, lo gastado en gramos y en dinero, lo pagado por las bobinas, las horas de impresión, qué reponer y rankings de colores | Hecho |
+| Repeticiones: indicar a mano cuántas veces se imprimió un trabajo | Hecho |
 | Grupos de trabajos que forman un mismo conjunto, con sus totales | Hecho |
 | Bobinas repetidas agrupadas por color, con aviso cuando queda poco | Hecho |
 | Recordatorios de las revisiones de la impresora, con su historial y enlaces a la guía oficial | Hecho |

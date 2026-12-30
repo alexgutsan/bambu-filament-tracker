@@ -466,3 +466,76 @@ def test_primero_se_piden_los_colores_que_mas_se_usan(imported):
     correct(client, red, 10)
 
     assert restock(client) == [("pla negro", 200), ("pla rojo", 10)]
+
+
+# --- Trabajos repetidos ---
+
+
+def set_times(client, job: dict, times: int):
+    return client.put(f"/api/jobs/{job['id']}/times", json={"times": times})
+
+
+def test_repetir_un_trabajo_multiplica_sus_gramos(imported):
+    client = imported
+    black, red = new_spool(client, "Negro"), new_spool(client, "Rojo")
+    pot = find_job(client, "Maceta")
+    assert pot["times"] == 1
+
+    # Sin descontar no toca las bobinas. Al descontarlo, resta las tres veces.
+    assert set_times(client, pot, 3).status_code == 204
+    pot = find_job(client, "Maceta")
+    assert (pot["times"], pot["total_grams"]) == (3, "486.00")
+    assert remaining(client) == {black: 1000, red: 1000}
+    apply(client, pot, [black], [red])
+    assert remaining(client) == {black: 685, red: 829}
+
+    # Ya descontado, se anota solo la diferencia.
+    set_times(client, pot, 2)
+    assert remaining(client) == {black: 790, red: 886}
+    history = client.get(f"/api/spools/{black}/ledger").json()
+    assert "Impreso 2x en total" in str(history)
+
+    # Cuenta como dos trabajos en todas partes, y traer el historial no lo cambia.
+    import_jobs(client)
+    assert find_job(client, "Maceta")["times"] == 2
+    assert client.get("/api/summary").json()["job_count"] == 2
+    assert {c["job_count"] for c in client.get("/api/summary/colors").json()} == {2}
+    assert {s["job_count"] for s in client.get("/api/spools").json()} == {2}
+
+    # Al revertirlo vuelve todo.
+    client.post(f"/api/jobs/{pot['id']}/revert", json={"reason": "Prueba"})
+    assert remaining(client) == {black: 1000, red: 1000}
+
+
+def test_repetir_sin_gramos_suficientes_no_cambia_nada(imported):
+    client = imported
+    black, red = new_spool(client, "Negro"), new_spool(client, "Rojo", 100)
+    pot = find_job(client, "Maceta")
+    apply(client, pot, [black], [red])
+
+    # Del negro hay de sobra, pero del rojo faltan: se deshacen los dos.
+    assert set_times(client, pot, 2).status_code == 409
+    assert remaining(client) == {black: 895, red: 43}
+    assert find_job(client, "Maceta") == pot | {
+        "stock_status": "applied",
+        "taken": find_job(client, "Maceta")["taken"],
+    }
+
+
+def test_repetir_un_trabajo_ya_contado_solo_cambia_las_estadisticas(imported):
+    client = imported
+    black = new_spool(client, "Negro")
+    stand = find_job(client, "auriculares")
+    client.post(f"/api/jobs/{stand['id']}/skip")
+
+    set_times(client, stand, 2)
+    assert remaining(client) == {black: 1000}
+    summary = client.get("/api/summary").json()
+    assert (summary["job_count"], summary["total_grams"]) == (2, "79.30")
+
+
+def test_repeticiones_no_validas(imported):
+    pot = find_job(imported, "Maceta")
+    assert set_times(imported, pot, 0).status_code == 422
+    assert set_times(imported, pot, 101).status_code == 422
+    assert set_times(imported, {"id": 99}, 2).status_code == 404
