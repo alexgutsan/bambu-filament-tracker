@@ -1,19 +1,31 @@
 """Conexión con SQLite y puesta al día de las tablas."""
 
 import os
+import sys
 from pathlib import Path
 
 from alembic import command
 from alembic.config import Config
+from alembic.migration import MigrationContext
+from alembic.script import ScriptDirectory
 from sqlalchemy import Engine, create_engine, event
 
 DB_FOLDER = Path(__file__).parent
-DEFAULT_PATH = DB_FOLDER.parents[1] / "data" / "bambu-tracker.db"
+FILE_NAME = "bambu-tracker.db"
 
 
 def database_path() -> Path:
     """Dónde está el archivo de datos. Se puede cambiar con BAMBU_TRACKER_DB."""
-    return Path(os.environ.get("BAMBU_TRACKER_DB", DEFAULT_PATH))
+    if chosen := os.environ.get("BAMBU_TRACKER_DB"):
+        return Path(chosen)
+    # PyInstaller añade «frozen» al programa ya empaquetado. Sus datos van en la
+    # carpeta que Windows reserva para ello: al cambiar el programa por una
+    # versión nueva, siguen ahí.
+    if getattr(sys, "frozen", False):
+        return Path(os.environ["LOCALAPPDATA"]) / "Bambu Tracker" / FILE_NAME
+    # Mientras se desarrolla, dentro del proyecto: así las pruebas de código
+    # nuevo no tocan el inventario del programa.
+    return DB_FOLDER.parents[1] / "data" / FILE_NAME
 
 
 def create_db_engine(path: Path, foreign_keys: bool = True) -> Engine:
@@ -40,6 +52,23 @@ def create_db_engine(path: Path, foreign_keys: bool = True) -> Engine:
     return engine
 
 
+def _alembic_config() -> Config:
+    config = Config()
+    config.set_main_option("script_location", str(DB_FOLDER / "migrations"))
+    return config
+
+
+def needs_upgrade(path: Path) -> bool:
+    """Si a una base de datos que ya existe le faltan migraciones."""
+    engine = create_db_engine(path)
+    try:
+        with engine.connect() as connection:
+            current = MigrationContext.configure(connection).get_current_revision()
+    finally:
+        engine.dispose()
+    return current != ScriptDirectory.from_config(_alembic_config()).get_current_head()
+
+
 def upgrade_database(path: Path) -> None:
     """Aplica las migraciones pendientes. Si no hay ninguna, no cambia nada.
 
@@ -47,8 +76,7 @@ def upgrade_database(path: Path) -> None:
     Durante ese momento hay relaciones que no apuntan a nada: por eso se
     comprueban al final y no a cada paso. Si algo falla, se deshace todo.
     """
-    config = Config()
-    config.set_main_option("script_location", str(DB_FOLDER / "migrations"))
+    config = _alembic_config()
     engine = create_db_engine(path, foreign_keys=False)
     try:
         with engine.begin() as connection:

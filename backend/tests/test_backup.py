@@ -1,6 +1,7 @@
 """Tests de guardar y restaurar una copia de los datos."""
 
 import sqlite3
+import sys
 from contextlib import closing
 
 import pytest
@@ -8,7 +9,13 @@ from alembic import command
 from alembic.config import Config
 
 from app.api import backup
-from app.db.database import DB_FOLDER, create_db_engine
+from app.db.backup import open_database
+from app.db.database import (
+    DB_FOLDER,
+    create_db_engine,
+    database_path,
+    needs_upgrade,
+)
 
 URL = "/api/backup"
 SPOOL = {
@@ -55,18 +62,52 @@ def test_guardar_y_restaurar(client, tmp_path):
     assert colors(client) == ["Rojo"]
 
 
-def test_una_copia_antigua_se_pone_al_dia(client, tmp_path):
-    path = tmp_path / "antigua.db"
+def old_database(path, revision: str) -> None:
+    """Crea una base de datos como la de una versión anterior."""
     config = Config()
     config.set_main_option("script_location", str(DB_FOLDER / "migrations"))
     engine = create_db_engine(path, foreign_keys=False)
     with engine.begin() as connection:
         config.attributes["connection"] = connection
-        command.upgrade(config, "0005")
+        command.upgrade(config, revision)
     engine.dispose()
+
+
+def test_una_copia_antigua_se_pone_al_dia(client, tmp_path):
+    path = tmp_path / "antigua.db"
+    old_database(path, "0005")
 
     assert client.post(URL, content=path.read_bytes()).status_code == 200
     assert client.get("/api/job-groups").json() == []
+
+
+def test_al_actualizar_se_guarda_una_copia(tmp_path):
+    path = tmp_path / "datos" / "test.db"
+
+    def copies() -> list:
+        return list(path.parent.glob("antes-de-actualizar-*.db"))
+
+    open_database(path)  # La primera vez no hay nada que guardar.
+    assert copies() == []
+    path.unlink()
+
+    old_database(path, "0005")
+    open_database(path)
+    assert not needs_upgrade(path)
+    [copy] = copies()
+    assert needs_upgrade(copy)  # La copia se queda como estaba.
+
+    open_database(path)  # Ya está al día: no hace otra.
+    assert len(copies()) == 1
+
+
+def test_donde_se_guardan_los_datos(monkeypatch, tmp_path):
+    monkeypatch.delenv("BAMBU_TRACKER_DB", raising=False)
+    monkeypatch.setenv("LOCALAPPDATA", str(tmp_path))
+    assert database_path().parent.name == "data"  # Durante el desarrollo.
+
+    monkeypatch.setattr(sys, "frozen", True, raising=False)
+    assert database_path() == tmp_path / "Bambu Tracker" / "bambu-tracker.db"
 
 
 @pytest.mark.parametrize(

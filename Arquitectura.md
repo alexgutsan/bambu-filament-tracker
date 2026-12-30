@@ -260,7 +260,8 @@ printers ──< print_jobs ──< job_usages >── spools
 - **Por qué:** para usar la aplicación no debería hacer falta abrir dos terminales ni instalar Python o Node.js.
 - **Cómo:** al compilar, la interfaz se convierte en archivos normales que FastAPI puede servir, así que queda un solo proceso. Después, PyInstaller lo reúne en un programa de Windows.
 - **Hecho, paso 1:** `app/frontend.py` sirve la interfaz compilada en `http://127.0.0.1:8000`. Añade cabeceras que impiden cargar archivos de fuera o mostrar la aplicación dentro de otra web. Para desarrollar se sigue usando Vite.
-- **Pendiente:** los datos en `%LOCALAPPDATA%\Bambu Tracker`, con una copia automática antes de cada migración; ventana propia con `pywebview`, para que al cerrarla se pare todo; y generar el programa.
+- **Hecho, paso 2:** el programa guarda sus datos en `%LOCALAPPDATA%\Bambu Tracker`; el desarrollo sigue en `backend/data`, para no tocar el inventario bueno. Antes de cada migración se guarda una copia `antes-de-actualizar-….db`.
+- **Pendiente:** ventana propia con `pywebview`, para que al cerrarla se pare todo; y generar el programa.
 - **Ya preparado:** las dependencias de desarrollo están separadas, la aplicación crea sus tablas al arrancar y `BAMBU_TRACKER_DB` permite cambiar dónde se guardan los datos.
 - **Alternativas:** Docker, útil para un servidor, pero obliga a instalarlo en cada ordenador y no llega al almacén de credenciales de Windows; o Electron y Tauri, que seguirían necesitando Python.
 - **Trade-off:** el programa ocupará bastante más que el código, y Windows puede mostrar un aviso al abrirlo si no está firmado.

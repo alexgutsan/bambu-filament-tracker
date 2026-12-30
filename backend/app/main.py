@@ -10,7 +10,8 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 
 from app.api import backup, bambu, groups, jobs, maintenance, printers, spools, summary
-from app.db.database import create_db_engine, database_path, upgrade_database
+from app.db.backup import open_database
+from app.db.database import create_db_engine, database_path
 from app.domain.consumption import MissingGramsError, NotFoundError, StockError
 from app.frontend import serve_frontend
 
@@ -19,7 +20,7 @@ from app.frontend import serve_frontend
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     """Lo anterior a `yield` se ejecuta al arrancar; lo posterior, al cerrar."""
     path = database_path()
-    upgrade_database(path)  # Crea las tablas la primera vez.
+    open_database(path)  # Crea las tablas la primera vez.
     engine = create_db_engine(path)
     app.state.engine = engine  # Las rutas lo usan para abrir sesiones.
     yield

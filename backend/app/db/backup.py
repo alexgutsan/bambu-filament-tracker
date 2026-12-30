@@ -12,7 +12,7 @@ from tempfile import TemporaryDirectory
 
 from alembic.util import CommandError
 
-from app.db.database import upgrade_database
+from app.db.database import needs_upgrade, upgrade_database
 from app.domain.consumption import StockError
 
 NOT_A_BACKUP = "Este archivo no es una copia de Bambu Tracker o está dañado."
@@ -48,12 +48,26 @@ def restore_backup(path: Path, content: bytes) -> str:
         if _structure(candidate) != _structure(path):
             raise StockError(NOT_A_BACKUP)
 
-        previous = path.with_name(
-            f"antes-de-restaurar-{datetime.now():%Y-%m-%d-%H%M%S-%f}.db"
-        )
-        _copy(path, previous)
+        previous = _keep_copy(path, "restaurar")
         _copy(candidate, path)
     return previous.name
+
+
+def open_database(path: Path) -> None:
+    """Pone al día la base de datos, o la crea la primera vez.
+
+    Si hay que cambiar sus tablas, guarda antes una copia.
+    """
+    if path.exists() and needs_upgrade(path):
+        _keep_copy(path, "actualizar")
+    upgrade_database(path)
+
+
+def _keep_copy(path: Path, reason: str) -> Path:
+    """Guarda una copia junto a la base de datos, antes de un cambio grande."""
+    copy = path.with_name(f"antes-de-{reason}-{datetime.now():%Y-%m-%d-%H%M%S-%f}.db")
+    _copy(path, copy)
+    return copy
 
 
 def _copy(source_path: Path, target_path: Path) -> None:
