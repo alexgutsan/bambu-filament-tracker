@@ -67,9 +67,11 @@ def build_program() -> None:
 
 def find_private_data(folder: Path) -> list[str]:
     """Archivos que no deberían estar en el programa. Solo dice cuáles son."""
-    git = ["git", "config", "user.email"]
-    email = subprocess.run(git, cwd=BACKEND, capture_output=True).stdout.strip()
-    private = [text for text in (email, str(Path.home()).encode()) if text]
+    # --get-all da el correo de este proyecto y también el general del ordenador:
+    # el del proyecto puede ser el anónimo de GitHub.
+    git = ["git", "config", "--get-all", "user.email"]
+    emails = subprocess.run(git, cwd=BACKEND, capture_output=True).stdout.split()
+    private = [*emails, str(Path.home()).encode()]
 
     suspects = []
     for path in folder.rglob("*"):

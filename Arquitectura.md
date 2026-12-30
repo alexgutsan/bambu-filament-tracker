@@ -357,7 +357,7 @@ En `frontend/src/components/`:
 - **Hecho, paso 2:** el programa guarda sus datos en `%LOCALAPPDATA%\Bambu Tracker`; el desarrollo sigue en `backend/data`, para no tocar el inventario bueno. Antes de cada migración se guarda una copia `antes-de-actualizar-….db`.
 - **Hecho, paso 3:** `app/desktop.py` abre la aplicación en su propia ventana con `pywebview`, que usa el motor de Edge incluido en Windows. Al cerrarla se para todo. Usa un puerto libre, solo se abre una vez y explica el motivo si no puede arrancar.
 - **Por qué una ventana y no el navegador:** cerrar una pestaña no pararía el programa. A cambio, es una dependencia más.
-- **Hecho, paso 4:** `backend/build_program.py` compila la interfaz y genera `dist/Bambu Tracker` con PyInstaller. Si encuentra bases de datos, pases, el correo de Git o rutas del ordenador, descarta el programa.
+- **Hecho, paso 4:** `backend/build_program.py` compila la interfaz y genera `dist/Bambu Tracker` con PyInstaller. Si encuentra bases de datos, pases, los correos configurados en Git o rutas del ordenador, descarta el programa.
 - **Hecho, paso 5:** con `--install` se instala en `%LOCALAPPDATA%\Programs`, que no pide permisos de administrador, con accesos directos. También deja `dist/Bambu Tracker.zip`, con instrucciones, para compartirlo.
 - **Una carpeta y no un solo `.exe`:** arranca más rápido, porque no se descomprime cada vez, y suele dar menos falsas alarmas del antivirus.
 - **Ya preparado:** las dependencias de desarrollo están separadas, la aplicación crea sus tablas al arrancar y `BAMBU_TRACKER_DB` permite cambiar dónde se guardan los datos.
